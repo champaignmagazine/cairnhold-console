@@ -96,7 +96,7 @@ Never edit `data.js` here. Change it in the tool, then copy it.
 
 ## Deploying
 
-GitHub Pages serves the `main` branch root. A merged pull request goes live within a few minutes. Nothing else needs deploying.
+GitHub Pages serves the `main` branch root. A merged pull request goes live within a few minutes. Nothing else needs deploying. To host your own copy, see the [Deployment guide](DEPLOY.md).
 
 ## OAuth sign-in (later)
 

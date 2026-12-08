@@ -34,6 +34,8 @@ Read the [Developer guide](docs/DEVELOPER-GUIDE.md) for:
 - updating the data layer;
 - deploying.
 
+To host your own copy for your own workspace, follow the step-by-step [Deployment guide](docs/DEPLOY.md). It covers GitHub Pages, other static hosts, reader tokens, updating and troubleshooting.
+
 See also [Contributing](CONTRIBUTING.md), [Security](SECURITY.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Get involved
