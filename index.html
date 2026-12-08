@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#192821">
+  <title>Editorial explorer · Cairnhold</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#site-title">Skip to explorer</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="wordmark"><span class="monogram" aria-hidden="true">C</span><span>Cairnhold Console</span></div>
+      <div class="connection-state">
+        <span id="connection-status" class="private-label" role="status">Checking connection</span>
+        <button id="retry" type="button" class="control" hidden>Retry</button>
+        <button id="disconnect" type="button" class="control" hidden>Disconnect</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="hero" aria-labelledby="site-title">
+      <div class="hero-main">
+        <p class="hero-eyebrow">Editorial explorer</p>
+        <h1 id="site-title" tabindex="-1">Workspace <em>console</em></h1>
+        <p id="hero-description" class="hero-description">Track progress, review the approval queue, and find records.</p>
+        <label id="search-box" class="searchbox" for="search" hidden>
+          <span class="search-icon" aria-hidden="true"></span>
+          <input id="search" type="search" placeholder="Search titles, IDs, labels, or fields" aria-label="Search records" maxlength="180" autocomplete="off">
+          <kbd aria-hidden="true">/</kbd>
+        </label>
+      </div>
+      <div class="hero-art" aria-hidden="true"></div>
+    </section>
+
+    <section id="connect" class="connect-panel" aria-labelledby="connect-heading" hidden>
+      <h2 id="connect-heading">Connect to a workspace</h2>
+      <p>Use a fine-grained GitHub token with read access to Contents, Pull requests, and Metadata for the repository. The token stays in this browser tab and is sent only to GitHub’s API.</p>
+      <div class="connect-fields">
+        <label>Repository<input id="repo" placeholder="owner/name" autocomplete="off" spellcheck="false"></label>
+        <label>GitHub token<input id="token" type="password" autocomplete="off" spellcheck="false"></label>
+        <button id="connect-button" class="primary-button" type="button">Connect</button>
+      </div>
+      <p id="connect-error" class="notice" role="alert" hidden></p>
+    </section>
+    <p id="notice" class="notice" role="status" hidden></p>
+
+    <div id="connected" hidden>
+      <section class="progress-section" aria-labelledby="progress-heading">
+        <div class="catalog-heading">
+          <div><p class="eyebrow">Editorial progress</p><h2 id="progress-heading">Where the volumes stand</h2></div>
+          <p id="workspace-time" class="result-count"></p>
+        </div>
+        <div id="progress" class="progress-grid"></div>
+      </section>
+      <div class="workspace">
+        <aside class="volumes" aria-labelledby="volume-heading">
+          <div class="rail-heading"><h2 id="volume-heading">Volumes</h2></div>
+          <nav id="volume-nav" class="volume-nav" aria-label="Volumes"></nav>
+          <details class="rail-section" open>
+            <summary>Approval queue</summary>
+            <div id="queue"></div>
+          </details>
+          <details class="rail-section">
+            <summary>Workspace integrity</summary>
+            <div id="integrity"></div>
+          </details>
+          <div id="source-info" class="snapshot"></div>
+        </aside>
+
+        <section class="catalog" aria-labelledby="catalog-heading">
+          <div class="catalog-heading">
+            <div><p id="catalog-scope" class="eyebrow"></p><h2 id="catalog-heading" tabindex="-1">Catalog</h2></div>
+            <p class="result-count" id="results-count" aria-live="polite"></p>
+          </div>
+          <div class="tablist" id="view-tabs" aria-label="Record origins">
+            <button type="button" data-view="all" aria-pressed="true">All records</button>
+            <button type="button" data-view="main" aria-pressed="false">On main</button>
+            <button type="button" data-view="drafts" aria-pressed="false">Open PR drafts</button>
+          </div>
+          <div class="toolbar">
+            <button type="button" id="filter-toggle" class="control" aria-expanded="false" aria-controls="filter-panel">Filters <span id="filter-count" class="filter-count" hidden></span></button>
+            <label class="sort-control"><span class="sr-only">Sort records</span><select id="sort"><option value="index">Index order</option><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="title">Title A–Z</option></select></label>
+          </div>
+          <div id="filter-panel" class="filter-panel" hidden>
+            <label>Collection<select id="collection"></select></label>
+            <label>Status<select id="status"></select></label>
+            <label>Category<select id="category"></select></label>
+            <label>Date<select id="date"></select></label>
+          </div>
+          <div class="active-filters" id="active-filters" hidden></div>
+          <div id="records" class="record-list"></div>
+          <nav id="pagination" class="pagination" aria-label="Catalog pages" hidden>
+            <button id="previous" type="button" class="control">Previous</button>
+            <span id="page-number"></span>
+            <button id="next" type="button" class="control">Next</button>
+          </nav>
+        </section>
+
+        <aside id="detail-pane" class="details" aria-label="Record details">
+          <div id="detail"></div>
+        </aside>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

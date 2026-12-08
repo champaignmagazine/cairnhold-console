@@ -1,0 +1,550 @@
+import { allRecords, githubSource, linksOf, localSource, startLive } from './data.js';
+import {
+  defaults, draftLabel, facets, filterOptions, filterRecords, overlappingDrafts,
+  pageSize, queueAge, recordKey, recordUrl, repoParts, safeGitHubUrl, scopeRecords, stages,
+} from './logic.js';
+
+const $ = id => document.getElementById(id);
+const storageKey = 'cairnhold.explorer.connection';
+let source = null;
+let snapshot = null;
+let stop = null;
+let generation = 0;
+let state = { ...defaults };
+let selected = null;
+
+function el(tag, className = '', text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = String(text);
+  return node;
+}
+
+function button(text, action, className = 'control') {
+  const node = el('button', className, text);
+  node.type = 'button';
+  node.addEventListener('click', action);
+  return node;
+}
+
+function link(url, text, className = '') {
+  const safe = safeGitHubUrl(url);
+  if (!safe) return el('span', className, text);
+  const a = el('a', className, text);
+  a.href = safe;
+  a.rel = 'noopener noreferrer';
+  a.target = '_blank';
+  return a;
+}
+
+function notice(id, message) {
+  $(id).textContent = message;
+  $(id).hidden = !message;
+}
+
+function setConnection(text) {
+  $('connection-status').textContent = text;
+  $('disconnect').hidden = source?.mode !== 'github';
+}
+
+function resetWorkspace() {
+  snapshot = null;
+  selected = null;
+  state = { ...defaults };
+  $('search').value = '';
+  $('connected').hidden = true;
+  $('search-box').hidden = true;
+  $('site-title').replaceChildren(el('span', '', 'Workspace '), el('em', '', 'console'));
+  for (const id of ['progress', 'volume-nav', 'queue', 'integrity', 'source-info', 'records', 'detail', 'active-filters']) {
+    $(id).replaceChildren();
+  }
+  for (const name of Object.keys(facets)) $(name).replaceChildren();
+  $('workspace-time').textContent = '';
+  $('catalog-scope').textContent = '';
+  $('results-count').textContent = '';
+  $('sort').value = defaults.sort;
+}
+
+function savedConnection() {
+  try {
+    return JSON.parse(sessionStorage.getItem(storageKey)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function saveConnection(connection) {
+  try {
+    if (connection) sessionStorage.setItem(storageKey, JSON.stringify(connection));
+    else sessionStorage.removeItem(storageKey);
+  } catch {
+    // The current tab can still connect without storage.
+  }
+}
+
+function connect(nextSource) {
+  stop?.();
+  const current = ++generation;
+  source = nextSource;
+  resetWorkspace();
+  $('connect').hidden = true;
+  $('retry').hidden = true;
+  notice('notice', '');
+  setConnection('Connecting');
+  stop = startLive(source, (update, { checkedAt }) => {
+    if (current !== generation) return;
+    if (update) {
+      snapshot = update;
+      render();
+    }
+    if (!update && !$('retry').hidden) showSnapshotProblems();
+    $('retry').hidden = true;
+    setConnection(`${source.mode === 'local' ? 'Local clone' : 'GitHub'} · checked ${new Date(checkedAt).toLocaleTimeString()}`);
+  }, {
+    onError(error) {
+      if (current !== generation) return;
+      if (source.mode === 'github' && [401, 403, 404].includes(error.status)) {
+        const full = `${source.owner}/${source.repo}`;
+        disconnect();
+        $('repo').value = full;
+        notice('connect-error', 'GitHub denied this request. Check the repository, token access, and rate limit.');
+        return;
+      }
+      $('retry').hidden = false;
+      setConnection('Refresh failed');
+      notice('notice', snapshot ? 'The last successful read is displayed. Retry to refresh it.' : 'Could not load the workspace. Retry to connect.');
+    },
+  });
+}
+
+function disconnect() {
+  ++generation;
+  stop?.();
+  stop = null;
+  source = null;
+  saveConnection(null);
+  resetWorkspace();
+  notice('notice', '');
+  $('retry').hidden = true;
+  $('token').value = '';
+  $('connect').hidden = false;
+  setConnection('Disconnected');
+}
+
+async function start() {
+  try {
+    const response = await fetch('/local.json', { cache: 'no-store' });
+    if (response.ok && (await response.json()).mode === 'local') {
+      connect(localSource());
+      return;
+    }
+  } catch {
+    // Static hosting uses the GitHub connection panel.
+  }
+  const saved = savedConnection();
+  const requested = new URLSearchParams(location.search).get('repo');
+  const full = requested ?? saved.repository ?? '';
+  $('repo').value = full;
+  const parts = repoParts(full);
+  if (parts && full === saved.repository && typeof saved.token === 'string' && saved.token) {
+    connect(githubSource({ ...parts, token: saved.token }));
+    return;
+  }
+  $('connect').hidden = false;
+  setConnection('GitHub connection required');
+}
+
+function submitConnection() {
+  const repository = $('repo').value.trim();
+  const parts = repoParts(repository);
+  const token = $('token').value.trim();
+  if (!parts || !token) {
+    notice('connect-error', 'Enter the GitHub repository as owner/name and provide its read-only token.');
+    return;
+  }
+  notice('connect-error', '');
+  $('token').value = '';
+  saveConnection({ repository, token });
+  // A new document keeps the data layer's in-memory caches scoped to one connection.
+  const next = new URL(location.href);
+  next.search = '';
+  next.hash = '';
+  next.searchParams.set('repo', repository);
+  if (savedConnection().repository === repository) location.replace(next);
+  else connect(githubSource({ ...parts, token }));
+}
+
+function labelChip(label) {
+  const value = snapshot.index?.label_colours?.[label];
+  const chip = el('span', 'tag-button category', label);
+  if (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)) chip.style.setProperty('--category-color', value);
+  return chip;
+}
+
+function draftBadge(number) {
+  return el('span', 'status draft-status', draftLabel(number));
+}
+
+function prBadge(number) {
+  const pull = snapshot.pulls.find(candidate => candidate.number === number);
+  return link(pull?.url, draftLabel(number), 'status draft-status');
+}
+
+function applyState(patch) {
+  state = { ...state, page: 1, ...patch };
+  renderCatalog();
+}
+
+function chooseVolume(group) {
+  applyState({ group, collection: '', status: '', category: '', date: '' });
+  renderVolumeNavigation();
+  $('catalog-heading').focus();
+}
+
+function renderVolumeNavigation() {
+  const nav = $('volume-nav');
+  const entries = [{ id: '', title: 'All volumes' }, ...snapshot.progress];
+  nav.replaceChildren(...entries.map(group => {
+    const node = button('', () => chooseVolume(group.id), 'volume-link');
+    node.append(el('span', 'volume-symbol', group.id || '•'), el('span', '', group.title || group.id));
+    node.setAttribute('aria-pressed', String(state.group === group.id));
+    return node;
+  }));
+}
+
+function progressBar(group) {
+  const bar = el('div', 'progress-track');
+  const total = group.units.length;
+  bar.setAttribute('role', 'img');
+  bar.setAttribute('aria-label', stages.map(([key, label]) => `${group.counts[key] ?? 0} ${label.toLowerCase()}`).join(', '));
+  for (const [stage] of stages) {
+    const count = group.counts[stage] ?? 0;
+    if (!count) continue;
+    const segment = el('span', `progress-segment stage-${stage}`);
+    segment.style.flexGrow = String(count / total);
+    bar.append(segment);
+  }
+  return bar;
+}
+
+function renderProgress() {
+  const grid = $('progress');
+  const expanded = new Set([...grid.querySelectorAll('details[open]')].map(details => details.dataset.group));
+  grid.replaceChildren(...snapshot.progress.map(group => {
+    const card = el('article', 'progress-card');
+    const volume = el('p', 'eyebrow', `Volume ${group.id}`);
+    const heading = el('h3', '', group.title || group.id);
+    const total = group.units.length;
+    const description = el('p', 'progress-summary', total
+      ? `${group.counts.approved ?? 0} of ${total} ${group.unit_name || 'units'} approved`
+      : group.status || 'No units declared');
+    card.append(volume, heading, description);
+
+    if (total) {
+      const legend = el('ul', 'progress-legend');
+      for (const [stage, label] of stages) {
+        const count = group.counts[stage] ?? 0;
+        if (!count) continue;
+        const item = el('li', `stage-${stage}`);
+        item.append(el('span', 'progress-swatch'), el('span', '', `${count} ${label.toLowerCase()}`));
+        legend.append(item);
+      }
+      const detail = el('details', 'progress-details');
+      detail.dataset.group = group.id;
+      detail.open = expanded.has(group.id);
+      const units = el('ul', 'progress-units');
+      for (const unit of group.units) {
+        const item = el('li', '');
+        item.append(el('span', 'unit-title', unit.title || unit.id),
+          el('span', 'unit-stage', stages.find(([name]) => name === unit.stage)?.[1] ?? unit.stage));
+        item.append(...overlappingDrafts(unit, snapshot.pulls).map(prBadge));
+        units.append(item);
+      }
+      detail.append(el('summary', '', 'View stages'), units);
+      card.append(progressBar(group), legend, detail);
+    }
+    card.append(button('Browse volume', () => chooseVolume(group.id), 'browse-button'));
+    return card;
+  }));
+  if (!snapshot.progress.length) grid.append(el('p', '', 'No volume progress is available.'));
+}
+
+function renderQueue() {
+  const queue = snapshot.queue;
+  $('queue').replaceChildren();
+  if (!queue) {
+    $('queue').append(el('p', '', 'Queue unavailable.'));
+    return;
+  }
+  for (const [label, key] of [
+    ['Waiting on the approver', 'waiting_on_approver'],
+    ['Questions', 'questions'],
+    ['Returned to author', 'returned_to_author'],
+  ]) {
+    const items = queue[key] ?? [];
+    $('queue').append(el('h3', '', `${label} (${items.length})`));
+    if (!items.length) continue;
+    const list = el('ul', 'queue-list');
+    for (const item of items) {
+      const row = el('li');
+      const age = queueAge(item.waiting_s);
+      const openPull = snapshot.pulls.some(pr => pr.number === item.number)
+        || /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/[1-9]\d*(?:[/?#]|$)/.test(item.url ?? '');
+      row.append(link(item.url, `#${item.number} ${item.title ?? ''}`));
+      if (openPull) row.append(draftBadge(item.number));
+      if (age || item.why) row.append(el('small', '', item.why || `Waiting ${age}`));
+      list.append(row);
+    }
+    $('queue').append(list);
+  }
+  if (queue.as_of) $('queue').append(el('p', 'queue-time', `Queue ages as of ${queue.as_of}`));
+}
+
+function renderIntegrity() {
+  const integrity = snapshot.integrity;
+  $('integrity').replaceChildren();
+  if (!integrity) {
+    $('integrity').append(el('p', '', 'Integrity report unavailable.'));
+    return;
+  }
+  const lines = el('ul', 'queue-list');
+  const entries = [
+    [integrity.chain?.ok === true ? 'Log chain verified' : 'Log chain needs review', integrity.chain?.findings],
+    [integrity.audit?.ran ? (integrity.audit.ok ? 'History audit passed' : 'History audit needs review') : 'History audit pending', integrity.audit?.findings],
+    [integrity.automation?.paused ? 'Automation paused' : 'Automation running', [integrity.automation?.reason].filter(Boolean)],
+  ];
+  for (const [label, findings] of entries) {
+    const row = el('li', '', label);
+    if (findings?.length) {
+      const list = el('ul', 'queue-list');
+      list.append(...findings.map(item => el('li', '', fieldText(item))));
+      row.append(list);
+    }
+    lines.append(row);
+  }
+  $('integrity').append(lines);
+}
+
+function titleFor(record) {
+  return record.title || record.id;
+}
+
+function fieldText(value) {
+  if (Array.isArray(value)) return value.map(fieldText).join(', ');
+  return value && typeof value === 'object' ? JSON.stringify(value) : String(value ?? '');
+}
+
+function rowFor(record) {
+  const row = button('', () => showRecord(record, true), 'record');
+  const marker = el('span', 'record-icon', record.kind?.slice(0, 1) || 'R');
+  marker.setAttribute('aria-hidden', 'true');
+  const body = el('span', '');
+  body.append(el('span', 'record-title', titleFor(record)),
+    el('span', 'record-meta', [record.kind, record.id, record.date].filter(Boolean).join(' · ')));
+  row.append(marker, body);
+  if (record.draft) row.append(draftBadge(record.pr?.number));
+  else if (record.status) row.append(el('span', 'status', record.status));
+  row.setAttribute('aria-pressed', String(selected === recordKey(record)));
+  return row;
+}
+
+function fillFilters(pool) {
+  for (const [name, label] of Object.entries(facets)) {
+    const options = filterOptions(pool, name);
+    if (state[name] && !options.includes(state[name])) state[name] = '';
+    const entries = [el('option', '', label), ...options.map(option => el('option', '', option))];
+    entries[0].value = '';
+    $(name).replaceChildren(...entries);
+    $(name).value = state[name];
+  }
+  const active = Object.keys(facets).filter(name => state[name]);
+  $('filter-count').textContent = active.length;
+  $('filter-count').hidden = !active.length;
+  $('active-filters').hidden = !(active.length || state.query);
+  const chips = active.map(name => {
+    const chip = button(`${state[name]} ×`, () => {
+      applyState({ [name]: '' });
+      $('filter-toggle').focus();
+    }, 'tag-button');
+    chip.setAttribute('aria-label', `Remove filter ${state[name]}`);
+    return chip;
+  });
+  if (active.length || state.query) {
+    chips.push(button('Clear search and filters', () => {
+      $('search').value = '';
+      applyState({ query: '', collection: '', status: '', category: '', date: '' });
+      $('search').focus();
+    }, 'reset'));
+  }
+  $('active-filters').replaceChildren(...chips);
+}
+
+function renderCatalog() {
+  const pool = scopeRecords(snapshot, state);
+  fillFilters(pool);
+  const records = filterRecords(pool, state);
+  const group = snapshot.progress.find(item => item.id === state.group);
+  $('catalog-scope').textContent = group ? `Volume ${group.id}` : 'Workspace index';
+  $('catalog-heading').textContent = group?.title || 'Catalog';
+  const drafts = records.filter(record => record.draft).length;
+  $('results-count').textContent = `${records.length - drafts} on main · ${drafts} drafts`;
+  for (const tab of $('view-tabs').querySelectorAll('button')) {
+    tab.setAttribute('aria-pressed', String(tab.dataset.view === state.view));
+  }
+  const pages = Math.max(1, Math.ceil(records.length / pageSize));
+  state.page = Math.min(state.page, pages);
+  const start = (state.page - 1) * pageSize;
+  const visible = records.slice(start, start + pageSize);
+  const picked = records.find(record => recordKey(record) === selected) ?? visible[0];
+  selected = picked ? recordKey(picked) : null;
+  $('records').replaceChildren(...visible.map(rowFor));
+  if (!visible.length) {
+    $('records').append(el('p', 'empty', 'No records match this view.'));
+  }
+  $('pagination').hidden = pages <= 1;
+  $('previous').disabled = state.page === 1;
+  $('next').disabled = state.page >= pages;
+  $('page-number').textContent = `Page ${state.page} of ${pages}`;
+  renderDetail(picked);
+}
+
+function showRecord(record, focus = false) {
+  const available = filterRecords(scopeRecords(snapshot, state), state);
+  let index = available.findIndex(item => recordKey(item) === recordKey(record));
+  if (index < 0) {
+    $('search').value = '';
+    state = { ...defaults };
+    index = scopeRecords(snapshot, state).findIndex(item => recordKey(item) === recordKey(record));
+    renderVolumeNavigation();
+  }
+  selected = recordKey(record);
+  state.page = Math.max(1, Math.floor(index / pageSize) + 1);
+  renderCatalog();
+  if (focus) $('detail-title')?.focus();
+}
+
+function renderDetail(record) {
+  const top = el('div', 'detail-top');
+  const title = el('h2', 'detail-title', record ? titleFor(record) : 'Select a record');
+  title.id = 'detail-title';
+  title.tabIndex = -1;
+  $('detail').replaceChildren(top);
+  if (!record) {
+    top.append(title);
+    return;
+  }
+  top.append(el('p', 'eyebrow', record.kind), title, el('p', 'detail-meta', record.id));
+  if (record.draft) top.append(draftBadge(record.pr?.number));
+  const url = recordUrl(record, source, snapshot);
+  if (url) {
+    const links = el('div', 'detail-linkbar');
+    links.append(link(url, record.draft ? 'Open draft PR' : 'Open GitHub record'));
+    top.append(links);
+  }
+  const labels = record.labels ?? [];
+  if (labels.length) {
+    const container = el('div', 'record-labels');
+    container.append(...labels.map(labelChip));
+    top.append(container);
+  }
+
+  const facts = el('dl');
+  const rows = [
+    ['Status as filed', record.status], ['Date', record.date], ['File', record.path],
+    ...(record.draft ? [['Draft author', record.pr?.author], ['Draft change', record.change]] : []),
+    ...Object.entries(record.fields ?? {}),
+  ];
+  for (const [label, value] of rows) {
+    if (value == null || value === '') continue;
+    facts.append(el('dt', '', label), el('dd', '', fieldText(value)));
+  }
+  if (facts.childElementCount) {
+    const section = el('section', 'detail-section');
+    section.append(el('h3', '', 'Record fields'), facts);
+    $('detail').append(section);
+  }
+  // Display index links with the merged records they describe.
+  if (!record.draft) {
+    const links = linksOf(snapshot, record.id);
+    const merged = allRecords(snapshot, { drafts: false });
+    if (links.length) {
+      const related = el('section', 'detail-section');
+      related.append(el('h3', '', 'Connections'));
+      for (const edge of links) {
+        const target = merged.find(candidate => candidate.id === edge.other);
+        if (target) related.append(button(`${titleFor(target)} · ${edge.via}`, () => showRecord(target, true), 'connection'));
+        else related.append(el('p', '', `${edge.other} · ${edge.via}`));
+      }
+      $('detail').append(related);
+    }
+  }
+}
+
+function showSnapshotProblems() {
+  const problems = [...(snapshot?.problems ?? []), ...(snapshot?.index?.problems ?? [])].map(fieldText);
+  notice('notice', problems.join(' · '));
+}
+
+function render() {
+  const { index } = snapshot;
+  showSnapshotProblems();
+  $('retry').hidden = true;
+  $('connected').hidden = !index;
+  $('search-box').hidden = !index;
+  if (!index) return;
+  $('site-title').replaceChildren(el('span', '', (index.workspace || 'Workspace') + ' '), el('em', '', 'explorer'));
+  $('workspace-time').textContent = index.as_of ? `Log as of ${index.as_of}` : '';
+  $('source-info').replaceChildren(el('p', '', source.mode === 'local' ? 'Local clone' : 'GitHub workspace'));
+  if (source.mode === 'github') {
+    $('source-info').append(link(`https://github.com/${source.owner}/${source.repo}`, `${source.owner}/${source.repo}`));
+  } else {
+    $('source-info').append(el('p', 'queue-time', 'Local mode reads the checkout. Open PR drafts are available in GitHub mode.'));
+  }
+  if (snapshot.sha) $('source-info').append(el('small', '', `Read at commit ${snapshot.sha.slice(0, 7)}`));
+  if (state.group && !snapshot.progress.some(group => group.id === state.group)) state.group = '';
+  renderVolumeNavigation();
+  renderProgress();
+  renderQueue();
+  renderIntegrity();
+  renderCatalog();
+}
+
+$('connect-button').addEventListener('click', submitConnection);
+for (const id of ['repo', 'token']) {
+  $(id).addEventListener('keydown', event => {
+    if (event.key === 'Enter') submitConnection();
+  });
+}
+$('disconnect').addEventListener('click', () => {
+  disconnect();
+  location.reload();
+});
+$('retry').addEventListener('click', () => source && connect(source));
+$('view-tabs').addEventListener('click', event => {
+  const view = event.target.closest('button')?.dataset.view;
+  if (view) applyState({ view, collection: '', status: '', category: '', date: '' });
+});
+$('search').addEventListener('input', () => applyState({ query: $('search').value }));
+$('filter-toggle').addEventListener('click', () => {
+  $('filter-panel').hidden = !$('filter-panel').hidden;
+  $('filter-toggle').setAttribute('aria-expanded', String(!$('filter-panel').hidden));
+});
+for (const name of [...Object.keys(facets), 'sort']) {
+  $(name).addEventListener('change', () => applyState({ [name]: $(name).value }));
+}
+$('previous').addEventListener('click', () => {
+  applyState({ page: state.page - 1 });
+  $('catalog-heading').focus();
+});
+$('next').addEventListener('click', () => {
+  applyState({ page: state.page + 1 });
+  $('catalog-heading').focus();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === '/' && !$('search-box').hidden && !event.metaKey && !event.ctrlKey && !event.altKey
+      && !event.target.closest('input, select, textarea, [contenteditable]')) {
+    event.preventDefault();
+    $('search').focus();
+  }
+});
+start();
