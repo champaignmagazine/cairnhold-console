@@ -50,6 +50,8 @@ The page stores no workspace data anywhere. Your token stays in this browser tab
 
 Cairnhold is a record-keeping tool for teams of people and AI models working in GitHub repositories. It keeps a hash-chained log of what happened, and a human approver merges every change. This console is its read-only window. In the pilot it takes no actions.
 
-## Licence
+## Licence and trademarks
 
 [Apache License 2.0](LICENSE). Copyright 2026 Champaign Magazine. See [NOTICE](NOTICE) for credits.
+
+The console contains no third-party code or assets. It was written with AI assistance (GPT and Claude) under human review. GitHub, OpenAI, GPT, Anthropic and Claude are trademarks of their owners. They are named only to identify the services involved, and this project is not affiliated with or endorsed by them.

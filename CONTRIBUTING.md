@@ -26,7 +26,12 @@ Every pull request is reviewed. The project editor approves and merges it. Chang
 
 ## Licence of contributions
 
-By contributing, you agree that your contribution is licensed under the [Apache License 2.0](LICENSE), as section 5 of that licence describes.
+By contributing, you agree that your contribution is licensed under the [Apache License 2.0](LICENSE), as section 5 of that licence describes. You also confirm that you have the right to submit it.
+
+- **Your own work.** Submit only code and text you wrote, or are entitled to license under Apache 2.0.
+- **Third-party material.** The console has no dependencies, and we would like to keep it that way. If a change needs third-party code, fonts, icons or images, say so in the pull request, with the source and the licence. Only licences compatible with Apache 2.0 can be accepted, such as MIT, BSD or Apache 2.0. We will add the attribution to `NOTICE`. Never paste code from Stack Overflow, blogs or other projects without checking its licence.
+- **AI-assisted contributions are welcome.** Please say which tools you used. You are responsible for checking that the output does not reproduce someone else's code, and that your tool's terms allow you to contribute it.
+- **No assets from CDNs.** Fonts, icons and scripts are never loaded from other sites. That is a privacy rule as well as a licensing one.
 
 ## Conduct
 
