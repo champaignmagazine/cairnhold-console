@@ -30,7 +30,7 @@ Read the [Developer guide](docs/DEVELOPER-GUIDE.md) for:
 - updating the data layer;
 - deploying.
 
-See also [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).
+See also [Contributing](CONTRIBUTING.md), [Security](SECURITY.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Get involved
 

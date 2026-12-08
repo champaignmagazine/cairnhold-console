@@ -3,6 +3,9 @@ Copyright 2026 Champaign Magazine
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
+CODE_OF_CONDUCT.md is the Contributor Covenant 3.0 by the Organization for
+Ethical Source, licensed under CC BY-SA 4.0 (not Apache 2.0).
+
 It contains no third-party code, libraries, fonts, images or icons. It uses the
 fonts already installed on the reader's device, by name only, and one small
 drawn chevron (in style.css) made for this project.

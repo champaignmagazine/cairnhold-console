@@ -11,6 +11,7 @@
 
 - **GitHub**: the REST API the console reads, with its documented support for cross-origin requests and conditional (ETag) requests, and GitHub Pages, which hosts the page.
 - **The Apache Software Foundation**, for the Apache License 2.0.
+- **The Organization for Ethical Source**, for the [Contributor Covenant](https://www.contributor-covenant.org/) 3.0, which is our Code of Conduct. It is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and that licence covers `CODE_OF_CONDUCT.md` only.
 
 ## Third-party code and assets
 
