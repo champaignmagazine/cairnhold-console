@@ -10,6 +10,25 @@ A read-only, live view of a [Cairnhold](#about-cairnhold) workspace: where each 
 
 Open it here: **https://champaignmagazine.github.io/cairnhold-console/?repo=OWNER/REPOSITORY**
 
+## Security and privacy by design
+
+The console was built so that putting it on the open web exposes nothing. In particular:
+
+- **Read-only.** The page only reads from GitHub. It has no button, form or request that changes a repository, even with a token that could.
+- **No server, no stored data.** There is no backend. The page is static files, and no workspace data is copied into it or saved anywhere by it.
+- **Code-only repository.** This public repository holds the page's code and docs, never project data.
+- **Data goes straight from GitHub to you.** Your browser fetches the workspace from `https://api.github.com` with your own token. The host that serves the page never sees the token or the data.
+- **You see only what you can already see.** The page shows nothing your token cannot read on GitHub.
+- **Least-privilege tokens.** The guides ask for a fine-grained token with read-only access to one repository and an expiry date. In an organization, an owner can require approval of each token.
+- **The token stays in the tab.** It is kept in that tab's session storage, sent only to `api.github.com`, and cleared by **Disconnect** or by closing the tab. No cookies, no analytics, no third-party scripts, fonts or images.
+- **Strict Content Security Policy.** The page may run only its own scripts and connect only to itself and `api.github.com`.
+- **Content shown as text.** Titles and fields from the repository are displayed as text, never run as markup.
+- **Drafts are never passed off as approved.** Material from open pull requests is always marked as a draft and never counted as approved progress.
+- **Integrity in view.** The page shows the workspace's own integrity check of its record log.
+- **Private reporting.** Security problems are reported privately, as [SECURITY.md](SECURITY.md) explains, not in public issues.
+
+**Limits.** These measures protect the token and the data on their way from GitHub to the page. They cannot protect a browser that is already compromised, for example by a malicious extension, and anyone holding a token can read whatever that token allows. Use only a copy of the console you trust, such as this one or your own deployment of it.
+
 ## For users
 
 1. Make a read-only GitHub token for the one workspace repository you want to see. See [the user guide](docs/USER-GUIDE.md#1-make-a-read-only-token).
@@ -34,6 +53,12 @@ Read the [Developer guide](docs/DEVELOPER-GUIDE.md) for:
 - updating the data layer;
 - deploying.
 
+To host your own copy for your own workspace, follow the step-by-step [Deployment guide](docs/DEPLOY.md). It covers GitHub Pages, other static hosts, reader tokens, updating, and two small utilities: a readiness check and a local preview server.
+
+Setting up a computer for local mode or the utilities? Follow the guide for yours: [Windows](docs/setup/WINDOWS.md), [macOS](docs/setup/MACOS.md), [Linux and Unix](docs/setup/LINUX.md).
+
+Stuck? See [Common issues and solutions](docs/COMMON-ISSUES.md).
+
 See also [Contributing](CONTRIBUTING.md), [Security](SECURITY.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Get involved
@@ -45,10 +70,6 @@ Bug reports, suggestions, feature ideas and code contributions are very welcome.
 - Want to build something? Read [Contributing](CONTRIBUTING.md) and the [Developer guide](docs/DEVELOPER-GUIDE.md), then open an issue or a pull request.
 
 Please report security problems privately, as [SECURITY.md](SECURITY.md) explains.
-
-## Privacy in one paragraph
-
-The page stores no workspace data anywhere. Your token stays in this browser tab's session storage, is sent only to `https://api.github.com`, and is cleared by **Disconnect** or by closing the tab. The page's Content Security Policy blocks connections to any other site. The page uses no analytics, cookies or third-party scripts. GitHub Pages, the host, sees ordinary web requests for the page's files, but never your token or the data, which go straight from your browser to GitHub's API.
 
 ## About Cairnhold
 

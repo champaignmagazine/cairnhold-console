@@ -1,0 +1,17 @@
+# Cairnhold Console with Docker Compose. From this folder: docker compose up -d --build
+# Then open http://127.0.0.1:8080/?repo=OWNER/WORKSPACE
+services:
+  console:
+    build:
+      context: ../..
+      dockerfile: deploy/container/Dockerfile
+    image: cairnhold-console
+    ports:
+      - "127.0.0.1:8080:8080"   # reachable from this computer only; put a TLS proxy in front to share it
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
