@@ -1,0 +1,71 @@
+# User guide
+
+The Cairnhold Console shows a workspace as it is right now. It is read-only. You can look, search and follow links to GitHub, but nothing on the page changes the repository.
+
+## 1. Make a read-only token
+
+You need a **fine-grained personal access token** that can read the one workspace repository.
+
+1. On GitHub, open **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
+2. **Token name:** for example `console-read`.
+3. **Expiration:** 30 to 90 days. Make a new one when it expires.
+4. **Resource owner:** the organization that owns the workspace, such as `champaignmagazine`.
+5. **Repository access:** *Only select repositories*, then choose the workspace repository only.
+6. **Repository permissions.** Set these three to **Read-only** and leave everything else at *No access*:
+   - Contents
+   - Pull requests
+   - Metadata (GitHub sets this automatically)
+7. Choose **Generate token** and copy it. GitHub shows it only once.
+
+**Organization approval.** Many organizations require an owner to approve each fine-grained token, and GitHub's default is to require it. If your token shows as *pending*, ask an organization owner to approve it. They find it under the organization's **Settings → Personal access tokens → Pending requests**. Until it is approved, the console cannot read the repository.
+
+Do not use a classic token. Classic tokens cannot be limited to reading a single repository.
+
+## 2. Sign in
+
+1. Open `https://champaignmagazine.github.io/cairnhold-console/?repo=OWNER/REPOSITORY`, or open the page and type the repository as `owner/name`.
+2. Paste the token into **GitHub token** and choose **Connect**.
+3. The top right corner shows the connection state and when the page last checked for changes.
+
+The page checks GitHub about once a minute and refreshes by itself when anything changes. A check that finds no change costs almost nothing against your GitHub rate limit.
+
+**Disconnect** clears the token and everything shown. Closing the tab does the same.
+
+## 3. What the page shows
+
+- **Where the volumes stand.** One card per volume or section the workspace declares:
+  - how many of its chapters or units are *Approved*, *In review (draft)*, *Drafting* or *Planned*, as a bar and in words;
+  - **View stages**, which lists every unit with its stage;
+  - **Browse volume**, which filters the catalog to that volume.
+- **Approval queue.** Pull requests waiting on the approver, open questions, and work returned to its author, each with its age. Ages are measured to the newest entry in the workspace's log, not to your clock.
+- **Workspace integrity.** Whether the hash-chained log verifies, whether the history audit passed, and whether automation is running or paused. Anything other than all three passing deserves a look.
+- **Catalog.** Every record the workspace declares: decisions, forecasts, sources, claims, events, reports and so on.
+  - **Search** covers IDs, titles, labels and fields. It ignores case and accents. Press `/` to jump to it.
+  - **All records / On main / Open PR drafts** chooses what to include.
+  - **Filters** narrow by collection, status, category and date. **Sort** orders the list.
+  - Selecting a record shows its fields, its category labels, its file, a link to it on GitHub, and its **connections**: other records that name it or that it names.
+
+### Drafts are always marked
+
+A record that comes from an open pull request, rather than from the approved `main` branch, carries the badge **Draft · PR #n · not approved**. It links to that pull request. Drafts never count toward *Approved*. A unit that an open pull request touches shows as *In review (draft)*. Only the approver's merge on GitHub turns a draft into an approved record.
+
+### Category colours
+
+Where a workspace defines colours for its category labels, each label shows its colour and always its code in text too, so colour is never the only signal.
+
+## 4. Privacy
+
+- The page stores no workspace data. It holds what it reads in memory only, for as long as the tab is open.
+- The token is kept in the tab's session storage and sent only to `https://api.github.com`. The page's Content Security Policy blocks connections to any other site.
+- The page uses no analytics, cookies, fonts or scripts from other sites.
+- The page's files are served by GitHub Pages. Pages sees that someone loaded the page, but never the token or the data.
+- Anyone can open the page, but it shows nothing without a token that can already read the repository. A private repository stays private.
+
+## 5. Troubleshooting
+
+| You see | What to do |
+|---|---|
+| "GitHub denied this request" | Check that the repository is `owner/name`. Check that the token has read-only Contents, Pull requests and Metadata on that repository, that an owner has approved it if needed, and that it has not expired. |
+| Connected, but the volumes and catalog are empty | The workspace may not run Cairnhold v0.7.0 or later, so it has no console views yet. Ask its maintainer. |
+| A notice lists problems | These are files the workspace engine could not read. The rest of the page is still correct. Tell the workspace maintainer. |
+| "Refresh failed" | Usually a network blip or GitHub's rate limit. Choose **Retry**, or wait a minute. |
