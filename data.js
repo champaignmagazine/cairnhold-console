@@ -1,4 +1,4 @@
-// Cairnhold Console data layer (v0.8.0). No dependencies; runs in a browser or in Node 18+.
+// Cairnhold Console data layer (v0.8.2; CONSOLE_DATA_VERSION below is authoritative). No dependencies; runs in a browser or in Node 18+.
 //
 // The console holds no project data. It reads the workspace repository with the reader's own access:
 //   - github mode: the GitHub REST API with the reader's token (read-only scopes are enough);
@@ -21,6 +21,7 @@ const VIEWS = ["index", "queue", "integrity"];
 export function githubSource({ owner, repo, token, ref = "main", fetch: f = globalThis.fetch, api = API }) {
   if (!owner || !repo) throw new Error("owner and repo are required");
   const etags = new Map();   // url -> {etag, body}
+  const rate = { limit: null, remaining: null, reset: null };   // from GitHub's X-RateLimit-* headers, last response
   async function call(path, accept = "application/vnd.github+json", { conditional = false } = {}) {
     const url = api + path;
     // Only headers GitHub's documented CORS preflight allows (Authorization, If-None-Match; Accept is
@@ -31,6 +32,18 @@ export function githubSource({ owner, repo, token, ref = "main", fetch: f = glob
     const cached = conditional ? etags.get(url + "|" + accept) : null;
     if (cached) headers["If-None-Match"] = cached.etag;
     const res = await f(url, { headers, cache: "no-store" });
+    const hdr = k => (res.headers && res.headers.get(k)) ?? null;
+    if (hdr("X-RateLimit-Remaining") != null) {
+      rate.limit = Number(hdr("X-RateLimit-Limit"));
+      rate.remaining = Number(hdr("X-RateLimit-Remaining"));
+      rate.reset = hdr("X-RateLimit-Reset") ? new Date(Number(hdr("X-RateLimit-Reset")) * 1000).toISOString() : null;
+    }
+    // A rate limit is a 403 or 429 with no requests left, or with Retry-After. It is not a refused sign-in.
+    if ((res.status === 403 || res.status === 429) && (hdr("X-RateLimit-Remaining") === "0" || hdr("Retry-After") != null)) {
+      const after = hdr("Retry-After");
+      const resetAt = after != null ? new Date(Date.now() + Number(after) * 1000).toISOString() : rate.reset;
+      throw Object.assign(new Error("GitHub rate limit reached"), { status: 429, rateLimited: true, resetAt });
+    }
     if (res.status === 304 && cached) return { body: cached.body, changed: false };
     if (res.status === 401 || res.status === 403 || res.status === 404) {
       const e = new Error(res.status === 404 ? "not found, or no access with this sign-in" : "not allowed with this sign-in");
@@ -45,7 +58,7 @@ export function githubSource({ owner, repo, token, ref = "main", fetch: f = glob
   }
   const enc = p => p.split("/").map(encodeURIComponent).join("/");
   return {
-    mode: "github", owner, repo, ref,
+    mode: "github", owner, repo, ref, rate,
     async head() {
       const { body, changed } = await call(`/repos/${owner}/${repo}/commits/${encodeURIComponent(ref)}`,
         "application/vnd.github.sha", { conditional: true });

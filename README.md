@@ -22,6 +22,7 @@ The console was built so that putting it on the open web exposes nothing. In par
 - **Least-privilege tokens.** The guides ask for a fine-grained token with read-only access to one repository and an expiry date. In an organization, an owner can require approval of each token.
 - **The token stays in the tab.** It is kept in that tab's session storage, sent only to `api.github.com`, and cleared by **Disconnect** or by closing the tab. No cookies, no analytics, no third-party scripts, fonts or images.
 - **Strict Content Security Policy.** The page may run only its own scripts and connect only to itself and `api.github.com`.
+- **No framing.** The page refuses to run inside another page, so a hostile site cannot frame it to collect a token.
 - **Content shown as text.** Titles and fields from the repository are displayed as text, never run as markup.
 - **Drafts are never passed off as approved.** Material from open pull requests is always marked as a draft and never counted as approved progress.
 - **Integrity in view.** The page shows the workspace's own integrity check of its record log.
