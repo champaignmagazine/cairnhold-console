@@ -63,6 +63,8 @@ Where a workspace defines colours for its category labels, each label shows its 
 
 ## 5. Troubleshooting
 
+More problems and their fixes are in [Common issues and solutions](COMMON-ISSUES.md).
+
 | You see | What to do |
 |---|---|
 | "GitHub denied this request" | Check that the repository is `owner/name`. Check that the token has read-only Contents, Pull requests and Metadata on that repository, that an owner has approved it if needed, and that it has not expired. |

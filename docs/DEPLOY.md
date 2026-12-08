@@ -72,7 +72,36 @@ Readers who can only see the workspace as outside collaborators can still use th
 
 After updating, readers may need to reload the page once to drop the cached copy.
 
-## 8. Troubleshooting
+## 8. Utilities
+
+Two small helpers live in `tools/`. Neither needs anything installed beyond Node or Python. Both only read: neither writes to GitHub.
+
+- **Readiness check:** `tools/check-workspace.mjs` (Node 18 or later). Before you share the link, it confirms that a token can read the workspace and that the console's views are there:
+
+  ```sh
+  GITHUB_TOKEN=<read-only token> node tools/check-workspace.mjs OWNER/WORKSPACE
+  ```
+
+  It checks:
+  - that the token can read `main`;
+  - that the three views are present;
+  - the collections and progress groups;
+  - whether drafts are supported;
+  - the log chain and history audit;
+  - that open pull requests are readable.
+
+  It exits with 1 if anything fails. It reads the token from the environment, never from the command line, so the token stays out of your shell history.
+- **Local preview:** `tools/serve.py` (Python 3, standard library only) serves your copy at `http://127.0.0.1:8000/`, with the same security headers as a production host and the correct JavaScript type. It listens only on your own computer and refuses hidden files.
+
+  ```sh
+  python3 tools/serve.py            # then open http://127.0.0.1:8000/?repo=OWNER/WORKSPACE
+  ```
+
+No deployment workflow is needed. GitHub Pages publishes `main` by itself.
+
+## 9. Troubleshooting
+
+See [Common issues and solutions](COMMON-ISSUES.md) for the full list. The most frequent are:
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
