@@ -38,7 +38,7 @@ In **Settings → Pages → Custom domain**, enter your domain and follow GitHub
 
 Any host that serves static files over HTTPS works. Examples are Cloudflare Pages, Netlify, an S3 bucket behind a CDN, or your own web server.
 
-1. Publish the six files listed above at the site root, or in a sub-folder. All paths in the page are relative.
+1. Publish the five page files (`index.html`, `app.js`, `logic.js`, `data.js`, `style.css`) at the site root, or in a sub-folder. The empty `.nojekyll` is needed only on GitHub Pages. All paths in the page are relative.
 2. There is no build command. If the host asks for one, leave it empty and set the output folder to the folder holding `index.html`.
 3. **Optional, recommended:** have the server send these headers too. `index.html` already sets the same policy in a `<meta>` tag.
 
@@ -47,8 +47,33 @@ Any host that serves static files over HTTPS works. Examples are Cloudflare Page
    Referrer-Policy: no-referrer
    X-Content-Type-Options: nosniff
    ```
-4. Serve `.js` files as `text/javascript`. Browsers refuse to run modules served with the wrong type.
+4. Serve `.js` files with a JavaScript type (`text/javascript`, or `application/javascript`, which nginx uses). Browsers refuse to run modules served as anything else, such as `text/plain`.
 5. Open `https://YOUR-SITE/?repo=OWNER/WORKSPACE`.
+
+Ready-made header files for each host are in [`deploy/`](../deploy). They all send the same headers, plus `X-Frame-Options: DENY` (the `<meta>` tag cannot stop framing) and `Cache-Control: no-cache` (readers get updates at once). None of them is served as part of the page.
+
+### Cloud static hosts
+
+| Host | What to do | Headers file |
+|---|---|---|
+| **Cloudflare Pages** | Connect the console repository, or upload the files with *Direct Upload*. Framework preset *None*, build command empty, output directory `/`. | Copy [`deploy/netlify-cloudflare/_headers`](../deploy/netlify-cloudflare/_headers) next to `index.html`. |
+| **Netlify** | *Add new site* → import the repository, or drag the folder onto *Deploys*. Build command empty, publish directory `.`. | The same `_headers` file, next to `index.html`. |
+| **Azure Static Web Apps** | Create the app with *Build presets: Custom*, app location `/`, output location empty. | Copy [`deploy/azure/staticwebapp.config.json`](../deploy/azure/staticwebapp.config.json) next to `index.html`. |
+| **Amazon S3 + CloudFront** | Upload the five page files to a private bucket. Serve it through a CloudFront distribution with origin access control and *Redirect HTTP to HTTPS*, default root object `index.html`. | Create a response headers policy from [`deploy/aws/response-headers-policy.json`](../deploy/aws/response-headers-policy.json) (`aws cloudfront create-response-headers-policy --response-headers-policy-config file://deploy/aws/response-headers-policy.json`) and attach it to the default behaviour. |
+
+On S3, check that `.js` files were uploaded with a JavaScript content type. `aws s3 cp` and `aws s3 sync` set it from the file extension.
+
+### On-premises web servers
+
+Copy the five page files to a folder on the server, add the snippet for your server, and serve the site over HTTPS. Readers' browsers still talk to `api.github.com` directly, so the server needs no outbound access, but readers do.
+
+| Server | Snippet | Where it goes |
+|---|---|---|
+| **nginx** | [`deploy/nginx/console.conf`](../deploy/nginx/console.conf) | A complete `server` block on port 8080. On an existing server, copy its `add_header` lines and `location` blocks into your own HTTPS server block, and set `root` to the console folder. |
+| **Apache httpd 2.4** | [`deploy/apache/console.conf`](../deploy/apache/console.conf) | Inside the `<VirtualHost>` or `<Directory>` for the console folder. Enable headers first: `a2enmod headers`. |
+| **IIS 10** | [`deploy/iis/web.config`](../deploy/iis/web.config) | In the site folder, next to `index.html`. It also allows only GET and HEAD. |
+
+Only the five page files belong in the web folder. Do not publish a whole clone: `.git` and other dotfiles must never be served. The nginx and Apache snippets refuse dotfiles anyway.
 
 **Caution:** if the host deploys from a repository that also holds workspace data, set the publish folder so that only the console files are served. The safest setup is a repository that holds the console code only.
 
@@ -57,6 +82,26 @@ Any host that serves static files over HTTPS works. Examples are Cloudflare Page
 Step-by-step installs for each system: [Windows](setup/WINDOWS.md), [macOS](setup/MACOS.md), [Linux and Unix](setup/LINUX.md).
 
 In a clone of the workspace, with Python 3 and PyYAML installed, run `python3 .cairnhold/engine/cairnhold.py console` and open `http://127.0.0.1:8737/`. This serves the Cairnhold tool's reference console. It needs no token, and it shows the clone as checked out, without open pull requests. See the [Developer guide](DEVELOPER-GUIDE.md#run-it-locally) to run this interface against a clone instead.
+
+## Option D: container
+
+A small image serves the page with nginx, as a non-root user on port 8080, with the same headers as above. It holds only the five page files and the nginx config. From the root of a clone of this repository:
+
+```sh
+docker build -f deploy/container/Dockerfile -t cairnhold-console .
+docker run --rm -p 127.0.0.1:8080:8080 --read-only --tmpfs /tmp cairnhold-console
+```
+
+Open `http://127.0.0.1:8080/?repo=OWNER/WORKSPACE`. Or use Docker Compose, which adds the same hardening (read-only file system, all capabilities dropped, no privilege escalation):
+
+```sh
+cd deploy/container
+docker compose up -d --build
+```
+
+The port is published on 127.0.0.1 only, so only that computer can reach it. To share it with others, put an HTTPS reverse proxy in front (for example Caddy, Traefik or your existing nginx) rather than publishing port 8080 openly. Readers' tokens should not travel over plain `http` across a network. Podman works with the same commands.
+
+To update, pull this repository and rebuild the image.
 
 ## 6. Reader tokens and organization approval
 
