@@ -59,12 +59,10 @@ Open `http://127.0.0.1:8737/` (plain `http`). Stop it with Ctrl+C. To refresh th
 **Readiness check** (from a clone of this console repository, `gh repo clone champaignmagazine/cairnhold-console`):
 
 ```powershell
-$env:GITHUB_TOKEN = Read-Host -MaskInput "Read-only token"   # PowerShell 7.1 or later; see note below
 node tools/check-workspace.mjs OWNER/WORKSPACE
-Remove-Item Env:GITHUB_TOKEN
 ```
 
-In Windows PowerShell 5.1, which has no `-MaskInput`, type `$env:GITHUB_TOKEN = "<token>"` instead. In `cmd.exe`, type `set GITHUB_TOKEN=<token>` with no quotes. Either way, the token ends up in your command history, so use a short-lived token.
+It asks for the token and does not show what you type. Do not put the token on the command line, for example with `$env:GITHUB_TOKEN = "<token>"` or `set GITHUB_TOKEN=<token>`: PowerShell keeps a history of the lines you type.
 
 **Local preview server** (from the console repository):
 

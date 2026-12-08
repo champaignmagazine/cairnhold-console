@@ -109,7 +109,10 @@ Each reader needs a **fine-grained personal access token** with **read-only** ac
 
 If the workspace belongs to an organization, an organization owner may need to approve each token. GitHub requires approval by default. Owners find pending tokens under the organization's **Settings → Personal access tokens → Pending requests**. Owners can also change the policy on the same settings page.
 
-Readers who can only see the workspace as outside collaborators can still use the console. They must have read access to the repository.
+**Outside collaborators.** GitHub does not yet let fine-grained tokens reach an organization's repository for a user who is an *outside collaborator* there (invited to the repository but not a member of the organization). See GitHub's [list of fine-grained token limitations](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#fine-grained-personal-access-tokens-limitations). Such a reader has three choices:
+- **Become an organization member** with read access to the workspace, then use a fine-grained read-only token as above. This is the safest.
+- **Use local mode** from a clone ([Option C](#option-c-local-only-for-one-person)), which needs no token in the browser.
+- **Use a classic token** with the `repo` scope. It works, but it can read *and write* every private repository the reader can reach, so the page would be holding far more power than it needs. If you choose this, give it a short expiry, use it only on a console copy you trust, and disconnect when done.
 
 ## 7. Updating
 
@@ -126,7 +129,7 @@ Two small helpers live in `tools/`. Neither needs anything installed beyond Node
 - **Readiness check:** `tools/check-workspace.mjs` (Node 18 or later). Before you share the link, it confirms that a token can read the workspace and that the console's views are there:
 
   ```sh
-  GITHUB_TOKEN=<read-only token> node tools/check-workspace.mjs OWNER/WORKSPACE
+  node tools/check-workspace.mjs OWNER/WORKSPACE      # asks for the token without showing it
   ```
 
   It checks:
@@ -137,7 +140,7 @@ Two small helpers live in `tools/`. Neither needs anything installed beyond Node
   - the log chain and history audit;
   - that open pull requests are readable.
 
-  It exits with 1 if anything fails. It reads the token from the environment, never from the command line, so the token stays out of your shell history.
+  It exits with 1 if anything fails. The token is never a command-line argument. For scripts, set `GITHUB_TOKEN` from a credential manager instead of typing it, for example `export GITHUB_TOKEN="$(security find-generic-password -s cairnhold-console -w)"` (macOS Keychain) or `export GITHUB_TOKEN="$(secret-tool lookup service cairnhold-console)"` (Linux). **Do not** write `GITHUB_TOKEN=<token> node ...` on one line: the shell saves that line, token included, in its history.
 - **Local preview:** `tools/serve.py` (Python 3, standard library only) serves your copy at `http://127.0.0.1:8000/`, with the same security headers as a production host and the correct JavaScript type. It listens only on your own computer and refuses hidden files.
 
   ```sh

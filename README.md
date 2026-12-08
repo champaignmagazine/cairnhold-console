@@ -27,7 +27,7 @@ The console was built so that putting it on the open web exposes nothing. In par
 - **Integrity in view.** The page shows the workspace's own integrity check of its record log.
 - **Private reporting.** Security problems are reported privately, as [SECURITY.md](SECURITY.md) explains, not in public issues.
 
-**Limits.** These measures protect the token and the data on their way from GitHub to the page. They cannot protect a browser that is already compromised, for example by a malicious extension, and anyone holding a token can read whatever that token allows. Use only a copy of the console you trust, such as this one or your own deployment of it.
+**Limits.** These measures protect the token and the data on their way from GitHub to the page. They cannot protect a browser that is already compromised, for example by a malicious extension, and anyone holding a token can read whatever that token allows. **You trust the host's JavaScript.** Your token is handed to whatever code the page's host serves, so a host that altered `app.js` or `data.js` could misuse it. Use only a copy you trust, such as this one or your own deployment of it, and give it only a read-only token.
 
 ## For users
 

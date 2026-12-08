@@ -91,7 +91,8 @@ function connect(nextSource) {
   $('retry').hidden = true;
   notice('notice', '');
   setConnection('Connecting');
-  stop = startLive(source, (update, { checkedAt }) => {
+  const clock = iso => new Date(iso).toLocaleTimeString();
+  stop = startLive(source, (update, { checkedAt, loadedAt }) => {
     if (current !== generation) return;
     if (update) {
       snapshot = update;
@@ -99,7 +100,7 @@ function connect(nextSource) {
     }
     if (!update && !$('retry').hidden) showSnapshotProblems();
     $('retry').hidden = true;
-    setConnection(`${source.mode === 'local' ? 'Local clone' : 'GitHub'} · checked ${new Date(checkedAt).toLocaleTimeString()}`);
+    setConnection(`${source.mode === 'local' ? 'Local clone' : 'GitHub'} · checked ${clock(checkedAt)} · last successful refresh ${clock(loadedAt)}`);
   }, {
     onError(error) {
       if (current !== generation) return;
@@ -111,7 +112,7 @@ function connect(nextSource) {
         return;
       }
       $('retry').hidden = false;
-      setConnection('Refresh failed');
+      setConnection(`Refresh failed · last successful refresh ${error.loadedAt ? clock(error.loadedAt) : 'none yet'}`);
       notice('notice', snapshot ? 'The last successful read is displayed. Retry to refresh it.' : 'Could not load the workspace. Retry to connect.');
     },
   });

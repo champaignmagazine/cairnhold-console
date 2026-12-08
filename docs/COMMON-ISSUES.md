@@ -5,7 +5,7 @@ These are the problems people have actually run into, with the fix for each. If 
 The quickest diagnosis is the readiness check. With Node 18 or later, run this from a copy of this repository:
 
 ```sh
-GITHUB_TOKEN=<your read-only token> node tools/check-workspace.mjs OWNER/WORKSPACE
+node tools/check-workspace.mjs OWNER/WORKSPACE      # asks for your read-only token without showing it
 ```
 
 It reads exactly what the page reads. Each line is marked `ok`, `warn` or `FAIL`.
@@ -18,6 +18,7 @@ It reads exactly what the page reads. Each line is marked `ok`, `warn` or `FAIL`
 - **Missing permissions.** The token needs **Contents**, **Pull requests** and **Metadata**, all *Read-only*.
 - **Token pending organization approval.** On the token's page GitHub shows it as *pending*. An organization owner approves it under the organization's **Settings → Personal access tokens → Pending requests**. Until then every request is refused.
 - **Expired or revoked token.** Make a new one and connect again.
+- **You are an outside collaborator.** Fine-grained tokens cannot yet reach an organization's repository for a user who is not a member of that organization. See [Outside collaborators](DEPLOY.md#6-reader-tokens-and-organization-approval) for the choices.
 - **You are not a collaborator yet.** If you were invited to the repository, accept the invitation first (`https://github.com/OWNER/REPO/invitations`). Your token cannot reach further than your own account can.
 
 **It worked yesterday, now it asks for a token again**

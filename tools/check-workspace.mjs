@@ -1,18 +1,33 @@
 #!/usr/bin/env node
 // Check that a GitHub repository is ready for the Cairnhold Console, and that a token can read it.
-// Usage:  GITHUB_TOKEN=<read-only token> node tools/check-workspace.mjs OWNER/REPOSITORY
+// Usage:  node tools/check-workspace.mjs OWNER/REPOSITORY
+//         It asks for the token without showing it. Or set GITHUB_TOKEN (or GH_TOKEN) beforehand from a
+//         credential manager or a hidden prompt; see docs/DEPLOY.md, "Utilities".
 // Needs Node 18 or later. No dependencies: it uses the console's own data layer (../data.js),
 // so it reads exactly what the page reads. It only reads; it never writes to GitHub.
-// The token is read from the environment, never from the command line, so it stays out of shell history.
+// The token is never a command-line argument. Do not type it into an inline assignment such as
+// `GITHUB_TOKEN=... node ...` either: the shell saves that line in its history.
+import readline from "node:readline";
 import { githubSource, loadSnapshot, CONSOLE_DATA_VERSION } from "../data.js";
+
+async function askHidden(question) {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+  process.stdout.write(question);
+  rl._writeToOutput = () => {};   // do not echo what is typed
+  const answer = await new Promise((resolve) => rl.question("", resolve));
+  rl.close();
+  process.stdout.write("\n");
+  return answer.trim();
+}
 
 const full = process.argv[2] || "";
 const [owner, repo] = full.split("/");
-const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "";
 if (!owner || !repo || full.split("/").length !== 2) {
-  console.error("Usage: GITHUB_TOKEN=<read-only token> node tools/check-workspace.mjs OWNER/REPOSITORY");
+  console.error("Usage: node tools/check-workspace.mjs OWNER/REPOSITORY   (asks for a read-only token, or reads GITHUB_TOKEN)");
   process.exit(2);
 }
+let token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "";
+if (!token && process.stdin.isTTY) token = await askHidden("Read-only GitHub token (not shown; Enter for none): ");
 
 let failures = 0;
 const ok = (msg) => console.log(`  ok    ${msg}`);
@@ -20,7 +35,7 @@ const warn = (msg) => console.log(`  warn  ${msg}`);
 const fail = (msg) => { failures++; console.log(`  FAIL  ${msg}`); };
 
 console.log(`Cairnhold Console readiness check for ${full} (data layer ${CONSOLE_DATA_VERSION})`);
-if (!token) warn("no GITHUB_TOKEN set: only a public repository can be read");
+if (!token) warn("no token given: only a public repository can be read");
 
 const source = githubSource({ owner, repo, token });
 let snap;

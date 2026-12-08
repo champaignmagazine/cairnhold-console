@@ -10,7 +10,8 @@
 //
 // Design: annals-2026 ANNALS-CLAUDE-20261207-001 v0.3, ruled DEC-2026-036 there.
 
-export const CONSOLE_DATA_VERSION = "0.8.1";
+export const CONSOLE_DATA_VERSION = "0.8.2";
+const MAX_PULL_PAGES = 10;   // read at most 1000 open pull requests; beyond that, coverage is reported as partial
 const API = "https://api.github.com";
 const VIEWS = ["index", "queue", "integrity"];
 
@@ -65,9 +66,18 @@ export function githubSource({ owner, repo, token, ref = "main", fetch: f = glob
       }
     },
     async pulls() {
-      const { body, changed } = await call(`/repos/${owner}/${repo}/pulls?state=open&per_page=100`, undefined, { conditional: true });
-      return { pulls: body.map(p => ({ number: p.number, title: p.title, url: p.html_url, author: p.user && p.user.login,
-        draft: !!p.draft, head: p.head.sha, updated: p.updated_at })), changed };
+      // Page through every open pull request (GitHub returns at most 100 per page), up to MAX_PULL_PAGES.
+      const all = [];
+      let changed = false, truncated = false;
+      for (let page = 1; ; page++) {
+        const r = await call(`/repos/${owner}/${repo}/pulls?state=open&per_page=100&page=${page}`, undefined, { conditional: true });
+        changed = changed || r.changed;
+        all.push(...r.body);
+        if (r.body.length < 100) break;
+        if (page >= MAX_PULL_PAGES) { truncated = true; break; }
+      }
+      return { pulls: all.map(p => ({ number: p.number, title: p.title, url: p.html_url, author: p.user && p.user.login,
+        draft: !!p.draft, head: p.head.sha, updated: p.updated_at })), changed, truncated };
     },
     async pullFiles(number) {
       const out = [];
@@ -98,7 +108,7 @@ export function localSource({ base = "", fetch: f = globalThis.fetch } = {}) {
       const res = await f(`${base}/repo/${path.split("/").map(encodeURIComponent).join("/")}`, { cache: "no-store" });
       return res.ok ? res.text() : null;
     },
-    async pulls() { return { pulls: [], changed: false }; },
+    async pulls() { return { pulls: [], changed: false, truncated: false }; },
     async pullFiles() { return []; },
   };
 }
@@ -343,10 +353,10 @@ export async function loadSnapshot(source, { at = null, sha = null } = {}) {
     try { views[v] = JSON.parse(text); } catch { views[v] = null; problems.push(`views/${v}.json is not valid JSON`); }
   }
   const index = views.index;
-  let drafts = [], pulls = [];
-  if (!at && index) ({ drafts, pulls } = await draftOverlay(source, index, sha, problems));
+  let drafts = [], pulls = [], pullsTruncated = false;
+  if (!at && index) ({ drafts, pulls, truncated: pullsTruncated } = await draftOverlay(source, index, sha, problems));
   return {
-    mode: source.mode, sha, at: when, index, queue: views.queue, integrity: views.integrity, drafts, pulls,
+    mode: source.mode, sha, at: when, index, queue: views.queue, integrity: views.integrity, drafts, pulls, pullsTruncated,
     progress: index ? progressWithReview(index.progress || [], pulls) : [],
     builtFrom: index ? index.commit : null, problems,
   };
@@ -361,7 +371,8 @@ async function fileAt(source, path, sha) {
 const pullFileCache = new Map();   // `${number}@${head}` -> files
 
 export async function draftOverlay(source, index, mainSha, problems = []) {
-  const { pulls } = await source.pulls();
+  const { pulls, truncated = false } = await source.pulls();
+  if (truncated) problems.push(`Only the first ${pulls.length} open pull requests were read: drafts from the others are not shown, so draft coverage is partial.`);
   const cols = (index.collections || []).filter(c => c.files && c.files.length);
   const mainIds = new Map((index.records || []).map(r => [r.collection + "\u0000" + r.id, r]));
   const drafts = [];
@@ -388,7 +399,7 @@ export async function draftOverlay(source, index, mainSha, problems = []) {
       }
     }
   }
-  return { drafts, pulls };
+  return { drafts, pulls, truncated };
 }
 
 export function progressWithReview(groups, pulls) {
@@ -430,18 +441,22 @@ export function search(records, q) {
 
 /** Poll for changes. Calls onUpdate(snapshot) at start and whenever main's head or the open PRs change. */
 export function startLive(source, onUpdate, { intervalMs = 60000, onError = () => {} } = {}) {
-  let stopped = false, timer = null, lastSha = null, first = true;
+  // lastSha and loadedAt change only after a snapshot has loaded. A failed load leaves `loaded` false, so the
+  // next check loads again even if GitHub then answers "not modified" for the commit and the pull requests.
+  let stopped = false, timer = null, lastSha = null, loaded = false, loadedAt = null;
   async function tick() {
     if (stopped) return;
     try {
       const { sha } = await source.head();
       const { changed: prsChanged } = await source.pulls();
-      if (first || sha !== lastSha || prsChanged) {
-        first = false;
-        lastSha = sha;
-        onUpdate(await loadSnapshot(source, { sha }), { checkedAt: new Date().toISOString() });
-      } else onUpdate(null, { checkedAt: new Date().toISOString() });
-    } catch (e) { onError(e); }
+      const checkedAt = new Date().toISOString();
+      if (!loaded || sha !== lastSha || prsChanged) {
+        loaded = false;
+        const snap = await loadSnapshot(source, { sha });
+        lastSha = sha; loaded = true; loadedAt = checkedAt;
+        onUpdate(snap, { checkedAt, loadedAt });
+      } else onUpdate(null, { checkedAt, loadedAt });
+    } catch (e) { e.loadedAt = loadedAt; onError(e); }
     if (!stopped) timer = setTimeout(tick, intervalMs);
   }
   tick();
