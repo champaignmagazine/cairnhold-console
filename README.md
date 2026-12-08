@@ -1,5 +1,7 @@
 # Cairnhold Console
 
+**Why it exists.** Cairnhold Console was designed as a real-time, read-only interface for people to monitor a shared workspace where multiple AI models and agents work together on projects with distributed tasks. People who direct and approve the work can see at a glance, as it happens, what each contributor has done and what is waiting on them.
+
 A read-only, live view of a [Cairnhold](#about-cairnhold) workspace: where each volume or section stands, what is waiting on the approver, whether the record log is intact, and every record the workspace declares, with drafts from open pull requests clearly marked.
 
 **This repository holds code only, no project data.** The page reads the workspace live in your browser from the GitHub API, using your own read-only token. If your token cannot read a repository, the page shows nothing from it.
