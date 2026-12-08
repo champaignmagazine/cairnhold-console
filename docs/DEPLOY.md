@@ -54,6 +54,8 @@ Any host that serves static files over HTTPS works. Examples are Cloudflare Page
 
 ## Option C: local only, for one person
 
+Step-by-step installs for each system: [Windows](setup/WINDOWS.md), [macOS](setup/MACOS.md), [Linux and Unix](setup/LINUX.md).
+
 In a clone of the workspace, with Python 3 and PyYAML installed, run `python3 .cairnhold/engine/cairnhold.py console` and open `http://127.0.0.1:8737/`. This serves the Cairnhold tool's reference console. It needs no token, and it shows the clone as checked out, without open pull requests. See the [Developer guide](DEVELOPER-GUIDE.md#run-it-locally) to run this interface against a clone instead.
 
 ## 6. Reader tokens and organization approval

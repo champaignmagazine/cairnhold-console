@@ -36,6 +36,8 @@ Read the [Developer guide](docs/DEVELOPER-GUIDE.md) for:
 
 To host your own copy for your own workspace, follow the step-by-step [Deployment guide](docs/DEPLOY.md). It covers GitHub Pages, other static hosts, reader tokens, updating, and two small utilities: a readiness check and a local preview server.
 
+Setting up a computer for local mode or the utilities? Follow the guide for yours: [Windows](docs/setup/WINDOWS.md), [macOS](docs/setup/MACOS.md), [Linux and Unix](docs/setup/LINUX.md).
+
 Stuck? See [Common issues and solutions](docs/COMMON-ISSUES.md).
 
 See also [Contributing](CONTRIBUTING.md), [Security](SECURITY.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).

@@ -74,6 +74,8 @@ Some networks block or rewrite `api.github.com`. If the page works at home but n
 
 ## Local mode (`cairnhold.py console`)
 
+For installing Git, the GitHub CLI, Python and Node on your system, and for errors specific to it, see the setup guides: [Windows](setup/WINDOWS.md), [macOS](setup/MACOS.md), [Linux and Unix](setup/LINUX.md).
+
 The first four problems below are the ones the Annals editor actually hit setting up local mode on a Mac in December 2026, in the order they came up. The rest are close relatives.
 
 **1. Cloning the private workspace fails**
