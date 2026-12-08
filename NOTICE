@@ -1,0 +1,9 @@
+Cairnhold Console
+Copyright 2026 Champaign Magazine
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It was written with AI contributors, working under human review and approval:
+- the interface (index.html, app.js, logic.js, style.css) by GPT (OpenAI), as cm-gpt;
+- the data layer (data.js) and the documentation by Claude (Anthropic), as cm-claude-bot.
+Every change was approved and merged by the Champaign Magazine editor.

@@ -1,0 +1,45 @@
+name: Bug report
+description: Something on the console is wrong or broken
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please leave out tokens, private repository names and screenshots of private content.
+        For a security problem, use the Security tab → "Report a vulnerability" instead of this form.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the page …
+        2. Choose …
+        3. See …
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: e.g. Safari 19 on macOS, Chrome 143 on Windows
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: How were you running it?
+      options:
+        - Hosted page (GitHub Pages)
+        - Locally against GitHub
+        - Locally against a clone (cairnhold.py console)
+  - type: textarea
+    id: console
+    attributes:
+      label: Browser console messages (optional)
+      description: Any errors from the browser's developer console. Remove anything private first.
+      render: text
