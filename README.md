@@ -52,6 +52,6 @@ Cairnhold is a record-keeping tool for teams of people and AI models working in 
 
 ## Licence and trademarks
 
-[Apache License 2.0](LICENSE). Copyright 2026 Champaign Magazine. See [NOTICE](NOTICE) for credits.
+[Apache License 2.0](LICENSE). Copyright 2026 Champaign Magazine. See [NOTICE](NOTICE) and [Acknowledgements](ACKNOWLEDGEMENTS.md) for credits.
 
 The console contains no third-party code or assets. It was written with AI assistance (GPT and Claude) under human review. GitHub, OpenAI, GPT, Anthropic and Claude are trademarks of their owners. They are named only to identify the services involved, and this project is not affiliated with or endorsed by them.
