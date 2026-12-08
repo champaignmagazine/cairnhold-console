@@ -74,14 +74,45 @@ Some networks block or rewrite `api.github.com`. If the page works at home but n
 
 ## Local mode (`cairnhold.py console`)
 
-**`ModuleNotFoundError: No module named 'yaml'`**
-Install PyYAML once: `python3 -m pip install --user pyyaml`.
+The first four problems below are the ones the Annals editor actually hit setting up local mode on a Mac in December 2026, in the order they came up. The rest are close relatives.
 
-**`git clone` of a private workspace fails**
-Sign in first, for example with `gh auth login`, or clone with SSH.
+**1. Cloning the private workspace fails**
+You see `remote: Repository not found`, `Authentication failed`, or a password prompt that rejects your GitHub password (GitHub no longer accepts account passwords for `git`).
+- Sign in once with the GitHub CLI, then clone through it:
+  ```sh
+  gh auth login          # choose GitHub.com, HTTPS, and log in with a web browser
+  gh repo clone OWNER/WORKSPACE
+  ```
+  Or set up an SSH key and clone with the `git@github.com:` address.
+- If you were invited to the repository, accept the invitation first (`https://github.com/OWNER/WORKSPACE/invitations`). "Not found" usually means "no access".
+- `gh: command not found`: install the GitHub CLI first. On a Mac with Homebrew, run `brew install gh`. Other systems: https://cli.github.com
 
-**The browser refuses to open `https://127.0.0.1:8737`**
-Use plain `http://`. The local server listens only on your own computer and has no certificate.
+**2. `ModuleNotFoundError: No module named 'yaml'`**
+The engine reads the workspace's YAML files with PyYAML, which macOS's Python does not include. Install it once:
+```sh
+python3 -m pip install --user pyyaml
+```
+If pip answers `externally-managed-environment` (Homebrew's Python does this), use a virtual environment instead:
+```sh
+python3 -m venv ~/.cairnhold-venv
+~/.cairnhold-venv/bin/pip install pyyaml
+~/.cairnhold-venv/bin/python .cairnhold/engine/cairnhold.py console
+```
 
-**The data looks old**
-Local mode shows your clone as checked out. Run `git pull`, then reload the page.
+**3. The browser refuses to open `https://127.0.0.1:8737`**
+Use plain `http://127.0.0.1:8737/`. The local server listens only on your own computer and has no certificate. Some browsers add `https://` by themselves; type the `http://` out in full.
+
+**4. The data looks old**
+Local mode shows your clone as checked out, not GitHub's latest. Run `git pull` in the clone, then reload the page. Drafts from open pull requests never appear in local mode; use the hosted page for those.
+
+**`python: command not found`**
+On a Mac the command is `python3`. If that is missing too, install Python 3 from https://www.python.org or with `brew install python`.
+
+**`can't open file '.cairnhold/engine/cairnhold.py'`**
+Run the command from the top folder of the workspace clone (the folder that holds `workspace.yaml`), for example `cd annals-2026` first.
+
+**`Address already in use`**
+Another console, or another program, already uses port 8737. Close the other window, or pick another port: `python3 .cairnhold/engine/cairnhold.py console --port 8740`, then open `http://127.0.0.1:8740/`.
+
+**A computer without Git or Python**
+Local mode needs both. On such a computer, use the hosted page with a read-only token instead: it needs only a browser.
