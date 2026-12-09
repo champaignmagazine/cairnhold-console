@@ -10,6 +10,20 @@ A read-only, live view of a [Cairnhold](#about-cairnhold) workspace: where each 
 
 Open it here: **https://champaignmagazine.github.io/cairnhold-console/?repo=OWNER/REPOSITORY**
 
+**Try it first, with no token:** [open the demo](https://champaignmagazine.github.io/cairnhold-console/?demo). It shows a small made-up workspace: one chapter approved, one in review from an open pull request, one still drafting, and a proposed decision waiting on the editor. No request leaves the site.
+
+![The console in demo mode: volume progress cards, with drafts from open pull requests marked as not approved](docs/images/demo.png)
+
+## Which Cairnhold version your workspace needs
+
+| Workspace runs Cairnhold | What the console shows |
+|---|---|
+| older than v0.7.0 | Nothing: the views the console reads (`views/index.json`, `queue.json`, `integrity.json`) do not exist yet. Upgrade the workspace. |
+| v0.7.0 or later | Volume progress, the approval queue, integrity and every record on `main`. |
+| v0.8.0 or later | All of the above, plus drafts from open pull requests, marked "Draft · PR #n · not approved". |
+
+The readiness check (`node tools/check-workspace.mjs OWNER/WORKSPACE`) tells you which of these applies. Console 0.1.0 ships data layer 0.8.2.
+
 ## Security and privacy by design
 
 The console was built so that putting it on the open web exposes nothing. In particular:

@@ -1,0 +1,37 @@
+{
+ "schema": 1,
+ "view": "queue",
+ "built_at_seq": 15,
+ "as_of": "2026-12-01T12:00:00Z",
+ "approvers": [
+  "editor"
+ ],
+ "waiting_on_approver": [
+  {
+   "number": 7,
+   "title": "Record DEC-2026-003: monthly cut-off time [Sample]",
+   "url": "https://example.invalid/demo/pull/7",
+   "author": "cedar",
+   "draft": false,
+   "header_check": null,
+   "scope_check": null,
+   "reviews": 0,
+   "since": "2026-11-30T15:00:00Z",
+   "waiting_s": 75600
+  },
+  {
+   "number": 8,
+   "title": "Volume I, Chapter 2 and a new entry [Sample]",
+   "url": "https://example.invalid/demo/pull/8",
+   "author": "atlas",
+   "draft": false,
+   "header_check": null,
+   "scope_check": null,
+   "reviews": 0,
+   "since": "2026-12-01T10:00:00Z",
+   "waiting_s": 7200
+  }
+ ],
+ "questions": [],
+ "returned_to_author": []
+}

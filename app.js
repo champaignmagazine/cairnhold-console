@@ -3,6 +3,7 @@ import {
   defaults, draftLabel, facets, filterOptions, filterRecords, overlappingDrafts,
   pageSize, queueAge, recordKey, recordUrl, repoParts, safeGitHubUrl, scopeRecords, stages,
 } from './logic.js';
+import { demoSource } from './demo.js';
 
 const $ = id => document.getElementById(id);
 const CONSOLE_VERSION = '0.1.0';
@@ -45,7 +46,9 @@ function notice(id, message) {
 
 function setConnection(text) {
   $('connection-status').textContent = text;
-  $('disconnect').hidden = source?.mode !== 'github';
+  $('disconnect').hidden = !['github', 'demo'].includes(source?.mode);
+  $('disconnect').textContent = source?.mode === 'demo' ? 'Leave demo' : 'Disconnect';
+  $('demo-banner').hidden = source?.mode !== 'demo';
 }
 
 function resetWorkspace() {
@@ -101,6 +104,7 @@ function connect(nextSource) {
     }
     if (!update && !$('retry').hidden) showSnapshotProblems();
     $('retry').hidden = true;
+    if (source.mode === 'demo') { setConnection('Demo · made-up sample data'); showFooter(); return; }
     setConnection(`${source.mode === 'local' ? 'Local clone' : 'GitHub'} · checked ${clock(checkedAt)} · last successful refresh ${clock(loadedAt)}`);
     showFooter();
   }, {
@@ -167,6 +171,10 @@ async function start() {
     }
   } catch {
     // Static hosting uses the GitHub connection panel.
+  }
+  if (new URLSearchParams(location.search).has('demo')) {
+    connect(demoSource());
+    return;
   }
   const saved = savedConnection();
   const requested = new URLSearchParams(location.search).get('repo');
@@ -521,7 +529,7 @@ function render() {
   if (!index) return;
   $('site-title').replaceChildren(el('span', '', (index.workspace || 'Workspace') + ' '), el('em', '', 'explorer'));
   $('workspace-time').textContent = index.as_of ? `Log as of ${index.as_of}` : '';
-  $('source-info').replaceChildren(el('p', '', source.mode === 'local' ? 'Local clone' : 'GitHub workspace'));
+  $('source-info').replaceChildren(el('p', '', { local: 'Local clone', demo: 'Demo workspace (made-up data)' }[source.mode] ?? 'GitHub workspace'));
   if (source.mode === 'github') {
     $('source-info').append(link(`https://github.com/${source.owner}/${source.repo}`, `${source.owner}/${source.repo}`));
   } else {
@@ -537,14 +545,17 @@ function render() {
 }
 
 $('connect-button').addEventListener('click', submitConnection);
+$('demo-button').addEventListener('click', () => location.assign('?demo'));
 for (const id of ['repo', 'token']) {
   $(id).addEventListener('keydown', event => {
     if (event.key === 'Enter') submitConnection();
   });
 }
 $('disconnect').addEventListener('click', () => {
+  const leavingDemo = source?.mode === 'demo';
   disconnect();
-  location.reload();
+  if (leavingDemo) location.assign(location.pathname);
+  else location.reload();
 });
 $('retry').addEventListener('click', () => source && connect(source));
 $('view-tabs').addEventListener('click', event => {
