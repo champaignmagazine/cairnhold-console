@@ -91,6 +91,12 @@ export function overlappingDrafts(unit, pulls) {
   return [...new Set([...(unit.prs ?? []), ...derived])];
 }
 
+// Theme: '' follows the system setting; the button cycles system, dark, light.
+export const themes = ['', 'dark', 'light'];
+export function nextTheme(current) {
+  return themes[(themes.indexOf(themes.includes(current) ? current : '') + 1) % themes.length];
+}
+
 export function plural(count, one, many = `${one}s`) {
   return `${count} ${count === 1 ? one : many}`;
 }

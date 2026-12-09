@@ -82,6 +82,25 @@ try {
     check(scroll, 'no horizontal overflow');
     await page.close();
 
+    // Dark mode: follows the system setting, and the button's choice wins and is remembered.
+    const themed = await browser.newContext({ viewport, colorScheme: 'dark' });
+    const night = await themed.newPage();
+    await night.goto(`${BASE}/?demo`);
+    await night.waitForSelector('#connected:not([hidden])');
+    const bg = () => night.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    check(await bg() === 'rgb(17, 24, 20)', `dark system setting gives the dark theme (${await bg()})`);
+    await night.click('#theme-toggle');
+    await night.click('#theme-toggle');
+    check(await night.textContent('#theme-toggle') === 'Theme: light' && await bg() === 'rgb(247, 246, 240)', 'the button can force light');
+    await night.reload();
+    await night.waitForSelector('#connected:not([hidden])');
+    check(await night.evaluate(() => document.documentElement.dataset.theme) === 'light' && await bg() === 'rgb(247, 246, 240)', 'the choice survives a reload');
+    check(await night.evaluate(() => JSON.stringify(Object.entries(localStorage))) === '[["cairnhold.console.theme","light"]]', 'only the theme name is stored');
+    await night.click('#theme-toggle');
+    check(await night.textContent('#theme-toggle') === 'Theme: system' && await bg() === 'rgb(17, 24, 20)', 'back to following the system');
+    check(await night.evaluate(() => localStorage.length) === 0, 'following the system stores nothing');
+    await themed.close();
+
     // 2. GitHub mode with a mocked API: a rate-limited 403 keeps the connection and says when it resets.
     const gh = await browser.newPage({ viewport });
     await gh.route('https://api.github.com/**', route => route.fulfill({ status: 403, body: '{}',

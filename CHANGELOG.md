@@ -4,6 +4,7 @@ Each release names the data layer it ships (`data.js`, a byte-identical copy of 
 
 ## Unreleased
 
+- **Dark mode** (issue #12). Follows the system's light or dark setting; the **Theme** button switches between system, dark and light and remembers the choice (only the word `light` or `dark` is stored). A small `theme.js` applies it before the page is drawn. Colours moved into theme variables; a unit test checks text contrast (WCAG AA, 4.5:1) for both themes.
 - From GPT's review of 0.1.0: **Waiting on the approver: N** beside the activity summary jumps to the approval queue; the demo's sidebar says it includes simulated pull requests instead of showing the local-mode note; result counts say "1 draft", not "1 drafts".
 - **Recent activity: what changed since your last visit** (issue #8). The newest log entries with time, type, author and link; entries past your last visit from this browser are marked **New**. **Mark all as seen**, **Show all**, and **Forget my visits**, which deletes the stored visits and stops storing them. The browser keeps only a log position and a time per workspace, in local storage; the demo stores nothing.
 - **Members** in the side rail: type, tier, GitHub account and scopes.

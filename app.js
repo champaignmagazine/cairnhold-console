@@ -1,7 +1,7 @@
 import { allRecords, CONSOLE_DATA_VERSION, githubSource, linksOf, loadSnapshot, localSource, startLive } from './data.js';
 import {
   defaults, draftLabel, eventLabel, facets, filterOptions, filterRecords, latestSeq, overlappingDrafts,
-  pageSize, parseVisit, plural, queueAge, recentSince, recordKey, recordUrl, repoParts, safeGitHubUrl, scopeRecords, stages,
+  nextTheme, pageSize, parseVisit, plural, queueAge, recentSince, recordKey, recordUrl, repoParts, safeGitHubUrl, scopeRecords, stages,
   visitKey, visitPrefix, asOfDaysAgo, asOfFromInput, findByRef, linkFromState, recordRef, stateFromLink,
 } from './logic.js';
 import { demoSource } from './demo.js';
@@ -379,6 +379,27 @@ function applyLink() {
   state.page = Math.max(1, Math.floor(pool.findIndex(item => recordKey(item) === recordKey(record)) / pageSize) + 1);
   selected = recordKey(record);
   pinned = true;
+}
+
+const themeKey = 'cairnhold.console.theme';
+
+function showTheme() {
+  const theme = document.documentElement.dataset.theme || '';
+  $('theme-toggle').textContent = `Theme: ${theme || 'system'}`;
+  $('theme-toggle').setAttribute('aria-label', `Theme: ${theme || 'follows the system setting'}. Change theme`);
+}
+
+function switchTheme() {
+  const theme = nextTheme(document.documentElement.dataset.theme || '');
+  if (theme) document.documentElement.dataset.theme = theme;
+  else delete document.documentElement.dataset.theme;
+  try {
+    if (theme) localStorage.setItem(themeKey, theme);
+    else localStorage.removeItem(themeKey);
+  } catch {
+    // Without storage the choice lasts until the page is reloaded.
+  }
+  showTheme();
 }
 
 function showFooter() {
@@ -793,6 +814,8 @@ function render() {
   if (source.mode !== 'demo' && !snapshot.at) writeVisit(latestSeq(index));
 }
 
+$('theme-toggle').addEventListener('click', switchTheme);
+showTheme();
 $('connect-button').addEventListener('click', submitConnection);
 $('demo-button').addEventListener('click', () => location.assign('?demo'));
 for (const id of ['repo', 'token']) {

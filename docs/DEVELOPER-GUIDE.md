@@ -28,7 +28,8 @@ index.html, style.css
 | `app.js` | Interface and connection handling |
 | `logic.js` | Pure functions used by `app.js` (filters, URLs, labels) |
 | `data.js` | Data layer. A copy of `console/data.js` from the Cairnhold tool, kept byte-identical |
-| `style.css` | Styles, light theme, responsive |
+| `style.css` | Styles, light and dark themes (colours are variables in `:root`; add any new colour to both themes), responsive |
+| `theme.js` | Applies a chosen theme before the page is drawn (plain script, no module) |
 
 ## Run it locally
 
