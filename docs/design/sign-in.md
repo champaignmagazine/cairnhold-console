@@ -53,7 +53,7 @@ Uses access_token with https://api.github.com exactly as a pasted token
 
 Each organization runs its own app. This repository ships no client ID, so a fork or copy never signs in through someone else's app.
 
-### 3.2 The relay: `tools/signin_relay.py` (proposed)
+### 3.2 The relay: `tools/signin_relay.py`
 
 - Python 3 standard library only. It runs anywhere Python runs: Linux, macOS or Windows; a laptop, a small VM, or a container next to the page.
 - It has exactly two routes, `POST /signin/code` and `POST /signin/token`, and forwards only to the two GitHub URLs above. It is not a general proxy: no other host, path or parameter passes.

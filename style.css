@@ -294,6 +294,10 @@ select { appearance: none; padding: 5px 25px 5px 9px; width: 100%; min-width: 0;
 .as-of-control { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 12px; font-size: .875rem; color: var(--muted); }
 .as-of-control input { min-height: 36px; border: 1px solid var(--line); border-radius: 3px; padding: 3px 7px; margin-left: 6px; color: var(--ink); background: var(--panel); }
 .history-banner { border-left: 3px solid var(--rust); padding: 8px 12px; background: var(--notice-bg, #f5eae2); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; overflow-wrap: anywhere; }
+.signin-block { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 6px; }
+.signin-progress { border-left: 3px solid var(--green); padding: 4px 12px; background: var(--tint); }
+.signin-code { font: 700 1.35rem var(--mono); letter-spacing: .12em; margin: 0 6px; }
+.signin-note { color: var(--muted); font-size: .84rem; }
 .activity-section { margin-bottom: 28px; }
 .activity-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: end; }
 .activity-summary-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }

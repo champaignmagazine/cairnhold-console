@@ -7,6 +7,9 @@ import { chromium } from 'playwright';
 
 const PORT = 8123, BASE = `http://127.0.0.1:${PORT}`;
 const server = spawn('python3', ['tools/serve.py', '--port', String(PORT)], { stdio: 'ignore' });
+// A second server with "Sign in with GitHub" on. Its relay is mocked in the browser, so nothing reaches github.com.
+const SIGNIN_PORT = 8124, SIGNIN_BASE = `http://127.0.0.1:${SIGNIN_PORT}`;
+const signinServer = spawn('python3', ['tools/serve.py', '--port', String(SIGNIN_PORT), '--signin', '--client-id', 'Iv23liSMOKETEST'], { stdio: 'ignore' });
 let failures = 0;
 const check = (ok, what) => { console.log(`${ok ? '  ok  ' : '  FAIL'}  ${what}`); if (!ok) failures++; };
 
@@ -109,6 +112,7 @@ try {
     await gh.route('https://api.github.com/**', route => route.fulfill({ status: 403, body: '{}',
       headers: cors({ 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(Math.floor(Date.now() / 1000) + 600) }) }));
     await gh.goto(`${BASE}/?repo=o/r`);
+    check(await gh.isHidden('#signin-button'), 'no sign-in button unless the host turns sign-in on');
     await gh.fill('#token', 'test-token');
     await gh.click('#connect-button');
     await gh.waitForTimeout(1200);
@@ -176,10 +180,53 @@ try {
     check(/Visit marks are off/.test(await off.textContent('#activity-summary')), 'marks stay off on the next visit');
     await off.close();
     await context.close();
+
+    // 4. Sign in with GitHub (device flow) on a host that turns it on; relay and API mocked.
+    const signinContext = await browser.newContext({ viewport });
+    const relaySent = [];
+    let polls = 0;
+    await signinContext.route(`${SIGNIN_BASE}/signin/**`, route => {
+      const form = Object.fromEntries(new URLSearchParams(route.request().postData() ?? ''));
+      relaySent.push({ path: new URL(route.request().url()).pathname, form });
+      const body = form.grant_type ? (polls++ === 0 ? { error: 'authorization_pending' }
+        : { access_token: 'ghu_smoke', refresh_token: 'ghr_smoke', expires_in: 28800, token_type: 'bearer' })
+        : { device_code: 'dcSMOKE12345', user_code: 'WDJB-MJHT', verification_uri: 'https://github.com/login/device', interval: 1, expires_in: 900 };
+      return route.fulfill({ status: 200, body: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
+    });
+    const apiAuth = [];
+    await signinContext.route('https://api.github.com/**', route => {
+      apiAuth.push(route.request().headers().authorization);
+      const u = new URL(route.request().url());
+      const body = u.pathname.endsWith('/commits/main') ? 'abc1234' : u.pathname.endsWith('/pulls') ? '[]'
+        : u.pathname.endsWith('views/index.json') ? INDEX : '{}';
+      return route.fulfill({ status: 200, body, headers: cors({ 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '4999' }) });
+    });
+    const sign = await signinContext.newPage();
+    const signErrors = [];
+    sign.on('pageerror', e => signErrors.push(String(e)));
+    await sign.goto(`${SIGNIN_BASE}/?repo=o/r#q=Mock`);
+    await sign.waitForSelector('#signin-button:visible');
+    check(true, 'sign-in button shown when the host serves signin.json');
+    await sign.click('#signin-button');
+    await sign.waitForSelector('#signin-progress:not([hidden])');
+    check(await sign.textContent('#signin-code') === 'WDJB-MJHT', 'the one-time code is shown');
+    check(relaySent[0]?.path === '/signin/code' && JSON.stringify(relaySent[0].form) === '{"client_id":"Iv23liSMOKETEST"}',
+      `only the client ID is sent to start: ${JSON.stringify(relaySent[0])}`);
+    await sign.waitForSelector('#connected:not([hidden])', { timeout: 20000 });
+    const kept = await sign.evaluate(() => JSON.parse(sessionStorage.getItem('cairnhold.explorer.connection')));
+    check(kept?.via === 'signin' && kept.token === 'ghu_smoke' && kept.expiresAt > Date.now(), 'signed in: token kept for this tab only, with its expiry');
+    check(apiAuth.length > 0 && apiAuth.every(a => a === 'Bearer ghu_smoke'), 'GitHub is read with the signed-in token');
+    check(/q=Mock/.test(sign.url()) && !/ghu_|ghr_/.test(sign.url()), 'the link survives sign-in and holds no token');
+    check(await sign.evaluate(() => !/ghu_|ghr_/.test(JSON.stringify(Object.entries(localStorage)))), 'nothing about the token in lasting storage');
+    await sign.click('#disconnect');
+    check(await sign.evaluate(() => sessionStorage.getItem('cairnhold.explorer.connection')) === null, 'disconnect forgets the token');
+    check(signErrors.length === 0, `no script errors in sign-in ${signErrors.join(' ; ')}`);
+    await signinContext.close();
   }
   await browser.close();
 } finally {
   server.kill();
+  signinServer.kill();
 }
 console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
 process.exit(failures ? 1 : 0);

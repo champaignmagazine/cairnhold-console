@@ -31,10 +31,11 @@ The readiness check (`node tools/check-workspace.mjs OWNER/WORKSPACE`) tells you
 The console was built so that putting it on the open web exposes nothing. In particular:
 
 - **Read-only.** The page only reads from GitHub. It has no button, form or request that changes a repository, even with a token that could.
-- **No server, no stored data.** There is no backend. The page is static files, and no workspace data is copied into it or saved anywhere by it. All it remembers, in your browser's local storage, is a log position and a time for each workspace you open (so it can mark what is new since your last visit) and your theme if you pick one. **Forget my visits** deletes the visits and turns them off.
+- **No server, no stored data.** There is no backend unless you choose one: the page is static files, and no workspace data is copied into it or saved anywhere by it. All it remembers, in your browser's local storage, is a log position and a time for each workspace you open (so it can mark what is new since your last visit) and your theme if you pick one. **Forget my visits** deletes the visits and turns them off.
 - **Code-only repository.** This public repository holds the page's code and docs, never project data.
 - **Data goes straight from GitHub to you.** Your browser fetches the workspace from `https://api.github.com` with your own token. The host that serves the page never sees the token or the data.
 - **You see only what you can already see.** The page shows nothing your token cannot read on GitHub.
+- **Optional sign-in, still read-only.** A copy you host yourself can offer **Sign in with GitHub** through a read-only GitHub App ([setup](docs/SIGN-IN.md)). It is off unless turned on. The included relay (Python standard library) needs no secret, stores nothing and logs no codes or tokens; tokens expire after 8 hours and reach only what both the app and the reader may read.
 - **Least-privilege tokens.** The guides ask for a fine-grained token with read-only access to one repository and an expiry date. In an organization, an owner can require approval of each token.
 - **The token stays in the tab.** It is kept in that tab's session storage, sent only to `api.github.com`, and cleared by **Disconnect** or by closing the tab. No cookies, no analytics, no third-party scripts, fonts or images.
 - **Strict Content Security Policy.** The page may run only its own scripts and connect only to itself and `api.github.com`.

@@ -33,6 +33,18 @@ The page checks GitHub about once a minute and refreshes by itself when anything
 
 **Disconnect** clears the token and everything shown. Closing the tab does the same.
 
+### Sign in with GitHub (where the host offers it)
+
+Some copies of the console offer **Sign in with GitHub** under the token box, so you need no token of your own. The GitHub Pages copy does not; copies that a team runs itself may ([setup](SIGN-IN.md)).
+
+1. Type the repository as `owner/name`, then choose **Sign in with GitHub**.
+2. The page shows a code such as `WDJB-MJHT`. Choose **Copy**, open **github.com/login/device**, paste the code and approve. Check that GitHub names the app you expect and asks only for read access.
+3. The page connects by itself within a few seconds.
+
+The sign-in gives the page read-only access that expires after 8 hours; the page renews it while the tab is open. It can read only what you can already read on GitHub. **Disconnect** or closing the tab forgets it. To withdraw it completely, open GitHub **Settings → Applications → Authorized GitHub Apps** and choose **Revoke** next to the app.
+
+**Only enter a code that this page has just shown you.** If anyone sends you a code and asks you to approve it, don't: that would give them read access to what you can see.
+
 ## 3. What the page shows
 
 - **Where the volumes stand.** One card per volume or section the workspace declares:
@@ -72,7 +84,8 @@ The page follows your device's light or dark setting. The **Theme** button at th
 - The page stores no workspace data. It holds what it reads in memory only, for as long as the tab is open.
 - To mark what is new since your last visit, the page keeps in your browser's local storage, for each workspace you open, only how far into the log you had seen and when (for example `{"seq": 816, "at": "2026-12-09T01:00:00Z"}`), under a key naming the repository. No token, titles or other content. It stays until you press **Forget my visits** or clear the site's data. The demo stores no visits.
 - If you pick a theme with the **Theme** button, the page stores the word `light` or `dark`. Going back to *system* deletes it.
-- The token is kept in the tab's session storage and sent only to `https://api.github.com`. The page's Content Security Policy blocks connections to any other site.
+- The token is kept in the tab's session storage and sent only to `https://api.github.com`. The page's Content Security Policy blocks connections to any other site except the page's own host.
+- With **Sign in with GitHub**, the one-time code and, when the page renews your sign-in, a renewal token pass through a small relay on the page's own host on their way to `github.com`. The relay stores and logs none of them.
 - The page uses no analytics, cookies, fonts or scripts from other sites.
 - A shareable link holds the repository name, your view (volume, tab, search text, filters, sort, page) and a record's collection and ID, after a `#`. It never holds the token. Browsers never send the part after `#` to the host, and the page sends no referrer, so GitHub Pages does not see it. Anyone you send the link to can read what it holds, including the search text and record ID, so don't search for something you wouldn't put in a message.
 - The page's files are served by GitHub Pages. Pages sees that someone loaded the page, but never the token or the data.
