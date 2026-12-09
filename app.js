@@ -2,7 +2,7 @@ import { allRecords, CONSOLE_DATA_VERSION, githubSource, linksOf, localSource, s
 import {
   defaults, draftLabel, eventLabel, facets, filterOptions, filterRecords, latestSeq, overlappingDrafts,
   pageSize, parseVisit, queueAge, recentSince, recordKey, recordUrl, repoParts, safeGitHubUrl, scopeRecords, stages,
-  visitKey, visitPrefix,
+  visitKey, visitPrefix, findByRef, linkFromState, recordRef, stateFromLink,
 } from './logic.js';
 import { demoSource } from './demo.js';
 
@@ -15,6 +15,10 @@ let stop = null;
 let generation = 0;
 let state = { ...defaults };
 let selected = null;
+// A record the reader picked (or a link named) is kept in the link; the catalog's default first row is not.
+let pinned = false;
+// A shared link's view, applied once the workspace has loaded.
+let pendingLink = null;
 // The reader's previous visit to this workspace, read once per connection: entries past it are marked new.
 let lastVisit = null;
 let showAllActivity = false;
@@ -67,6 +71,8 @@ function resetWorkspace() {
   $('site-title').replaceChildren(el('span', '', 'Workspace '), el('em', '', 'console'));
   lastVisit = null;
   showAllActivity = false;
+  pinned = false;
+  $('copy-status').textContent = '';
   for (const id of ['progress', 'volume-nav', 'queue', 'members', 'activity', 'integrity', 'source-info', 'records', 'detail', 'active-filters']) {
     $(id).replaceChildren();
   }
@@ -102,6 +108,7 @@ function connect(nextSource) {
   source = nextSource;
   resetWorkspace();
   lastVisit = source.mode === 'demo' ? demoLastVisit : readVisit();
+  pendingLink = location.hash.length > 1 ? stateFromLink(location.hash) : null;
   $('connect').hidden = true;
   $('retry').hidden = true;
   notice('notice', '');
@@ -264,6 +271,58 @@ function renderMembers() {
   $('members').append(list);
 }
 
+// Keeps the address bar in step with the view, without adding browser history entries.
+function writeLink(record) {
+  const url = new URL(location.href);
+  url.hash = linkFromState(state, recordRef(record));
+  if (url.href !== location.href) history.replaceState(history.state, '', url);
+}
+
+// The link to share: this page, the repository (never the token) and the view.
+function shareableLink() {
+  const url = new URL(location.href);
+  if (source?.mode === 'github') {
+    url.search = '';
+    url.searchParams.set('repo', `${source.owner}/${source.repo}`);
+  }
+  return url.href;
+}
+
+async function copyLink() {
+  const href = shareableLink();
+  try {
+    await navigator.clipboard.writeText(href);
+    $('copy-status').textContent = 'Link copied. It opens this view for anyone who can read the repository.';
+  } catch {
+    $('copy-status').textContent = `Copy this link: ${href}`;
+  }
+}
+
+function applyLink() {
+  const { state: linked, ref } = pendingLink;
+  pendingLink = null;
+  state = { ...linked };
+  $('search').value = state.query;
+  if (state.group && !snapshot.progress.some(group => group.id === state.group)) state.group = '';
+  if (!ref) return;
+  const record = findByRef(allRecords(snapshot, { drafts: true }), ref);
+  if (!record) {
+    const what = `${ref.id}${ref.pr ? ` (draft in PR #${ref.pr})` : ''}`;
+    notice('notice', `The linked record ${what} is not in this workspace now. A draft may have been merged or closed.`);
+    return;
+  }
+  const available = filterRecords(scopeRecords(snapshot, state), state);
+  const index = available.findIndex(item => recordKey(item) === recordKey(record));
+  if (index < 0) {
+    state = { ...defaults, view: record.draft ? 'all' : state.view };
+    $('search').value = '';
+  }
+  const pool = filterRecords(scopeRecords(snapshot, state), state);
+  state.page = Math.max(1, Math.floor(pool.findIndex(item => recordKey(item) === recordKey(record)) / pageSize) + 1);
+  selected = recordKey(record);
+  pinned = true;
+}
+
 function showFooter() {
   const parts = [`Cairnhold Console ${CONSOLE_VERSION}`, `data layer ${CONSOLE_DATA_VERSION}`];
   const rate = source?.rate;
@@ -321,7 +380,7 @@ function submitConnection() {
   // A new document keeps the data layer's in-memory caches scoped to one connection.
   const next = new URL(location.href);
   next.search = '';
-  next.hash = '';
+  // The #fragment is kept, so a shared link still opens its view after signing in.
   next.searchParams.set('repo', repository);
   if (savedConnection().repository === repository) location.replace(next);
   else connect(githubSource({ ...parts, token }));
@@ -548,8 +607,11 @@ function renderCatalog() {
   state.page = Math.min(state.page, pages);
   const start = (state.page - 1) * pageSize;
   const visible = records.slice(start, start + pageSize);
-  const picked = records.find(record => recordKey(record) === selected) ?? visible[0];
+  const kept = records.find(record => recordKey(record) === selected);
+  if (!kept) pinned = false;
+  const picked = kept ?? visible[0];
   selected = picked ? recordKey(picked) : null;
+  writeLink(pinned ? picked : null);
   $('records').replaceChildren(...visible.map(rowFor));
   if (!visible.length) {
     $('records').append(el('p', 'empty', 'No records match this view.'));
@@ -571,6 +633,7 @@ function showRecord(record, focus = false) {
     renderVolumeNavigation();
   }
   selected = recordKey(record);
+  pinned = true;
   state.page = Math.max(1, Math.floor(index / pageSize) + 1);
   renderCatalog();
   if (focus) $('detail-title')?.focus();
@@ -654,6 +717,7 @@ function render() {
     $('source-info').append(el('p', 'queue-time', 'Local mode reads the checkout. Open PR drafts are available in GitHub mode.'));
   }
   if (snapshot.sha) $('source-info').append(el('small', '', `Read at commit ${snapshot.sha.slice(0, 7)}`));
+  if (pendingLink) applyLink();
   if (state.group && !snapshot.progress.some(group => group.id === state.group)) state.group = '';
   renderVolumeNavigation();
   renderProgress();
@@ -680,6 +744,13 @@ $('disconnect').addEventListener('click', () => {
   else location.reload();
 });
 $('retry').addEventListener('click', () => source && connect(source));
+$('copy-link').addEventListener('click', copyLink);
+window.addEventListener('hashchange', () => {
+  // A link pasted into this tab's address bar: open its view.
+  if (!snapshot?.index) return;
+  pendingLink = stateFromLink(location.hash);
+  render();
+});
 $('mark-seen').addEventListener('click', () => {
   const seq = latestSeq(snapshot?.index);
   if (seq == null) return;

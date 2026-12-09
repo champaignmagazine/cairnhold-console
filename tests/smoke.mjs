@@ -43,6 +43,25 @@ try {
     await page.click('#mark-seen');
     check(/Nothing new/.test(await page.textContent('#activity-summary')), 'mark all as seen clears the marks');
     check(await page.evaluate(() => Object.keys(localStorage).length === 0), 'demo stores nothing in the browser');
+
+    // Shareable links: the address follows the view and opens it again in a fresh tab.
+    await page.fill('#search', 'EV-2026');
+    await page.locator('#records .record').last().click();
+    const title = await page.textContent('#detail-title');
+    const shared = page.url();
+    check(/q=EV-2026/.test(shared) && /record=/.test(shared), `link carries search and record: ${shared.split('#')[1]}`);
+    const opened = await browser.newPage({ viewport });
+    await opened.goto(shared);
+    await opened.waitForSelector('#connected:not([hidden])');
+    check(await opened.inputValue('#search') === 'EV-2026', 'opened link restores the search');
+    check(await opened.textContent('#detail-title') === title, `opened link selects the record "${title}"`);
+    await opened.click('#view-tabs [data-view="drafts"]');
+    await opened.locator('#records .record').first().click();
+    check(/tab=drafts/.test(opened.url()) && /pr=\d+/.test(opened.url()), 'draft link names its pull request');
+    await opened.goto(`${BASE}/?demo#record=NO-SUCH-1`);
+    await opened.waitForSelector('#connected:not([hidden])');
+    check(/NO-SUCH-1 is not in this workspace/.test(await opened.textContent('#notice')), 'missing linked record is reported');
+    await opened.close();
     check(outside.length === 0, `no request outside the site (${outside.length})`);
     check(errors.length === 0, `no script errors ${errors.join(' ; ')}`);
     const scroll = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
@@ -82,6 +101,8 @@ try {
     check(/last successful refresh/.test(await ok.textContent('#connection-status')), 'last successful refresh shown');
     check(/requests left this hour: 4999/.test(await ok.textContent('#version-info')), 'footer shows requests left');
     check(/First visit/.test(await ok.textContent('#activity-summary')), 'first visit: nothing marked new');
+    await ok.click('#copy-link').catch(() => {});
+    check(!/test-token/.test(ok.url()) && !/test-token/.test(await ok.textContent('#copy-status')), 'token never in the address or the copied link');
     const stored = await ok.evaluate(key => localStorage.getItem(key), visitKey);
     check(JSON.parse(stored ?? '{}').seq === 3 && !/test-token|Mock entry/.test(stored), `visit stores only position and time: ${stored}`);
     await ok.evaluate(key => localStorage.setItem(key, JSON.stringify({ seq: 1, at: '2026-12-01T13:00:00Z' })), visitKey);
