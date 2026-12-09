@@ -79,7 +79,17 @@ The full description is in the Cairnhold tool's `console/README.md`.
 
 ## Testing
 
-`data.js` is tested in the Cairnhold tool repository (`node --test tests/console/*.test.mjs`, with a mock GitHub). The tool's Python suite also checks that `data.js` reads files exactly as the engine does. For changes to the interface:
+Every pull request runs two jobs in GitHub Actions (`.github/workflows/ci.yml`). Run them yourself first:
+
+```sh
+npm test                                  # unit tests: logic.js, the demo data, refresh recovery (Node 18+, no installs)
+npm install --no-save playwright && npx playwright install chromium
+npm run smoke                             # browser smoke test at desktop and phone widths, GitHub mocked
+```
+
+The unit tests use the made-up demo workspace in `demo/` as their fixture. The smoke test serves the page with `tools/serve.py` and checks demo mode (no request leaves the site, drafts marked, no overflow), a rate-limited GitHub answer, and the "last successful refresh" status.
+
+`data.js` itself is tested in the Cairnhold tool repository (`node --test tests/console/*.test.mjs`, with a mock GitHub). The tool's Python suite also checks that `data.js` reads files exactly as the engine does. For changes to the interface, also:
 
 - open the page locally against a workspace you can read, and check the browser console for errors;
 - check the page at a phone width as well as a desktop width;
