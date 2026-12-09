@@ -108,6 +108,12 @@ Never edit `data.js` here. Change it in the tool, then copy it.
 
 GitHub Pages serves the `main` branch root. A merged pull request goes live within a few minutes. Nothing else needs deploying. To host your own copy, see the [Deployment guide](DEPLOY.md).
 
+## Releasing
+
+1. Open a pull request that sets `CONSOLE_VERSION` in `app.js` and moves the `CHANGELOG.md` entry from "unreleased" to the release date. Name the data layer it ships and the Cairnhold versions it works with, and update the README compatibility table if they changed.
+2. After the pull request is merged and CI passes on `main`, tag the merge commit `vX.Y.Z` and publish a GitHub Release whose notes are the changelog entry.
+3. Tags are never moved or deleted. A fix is a new patch release.
+
 ## OAuth sign-in (later)
 
 A "Sign in with GitHub" button would replace pasted tokens. GitHub's OAuth token exchange cannot be called from a browser, so it needs a small token-exchange service, for example a serverless function holding the app secret. That service would be the first piece of server code, so it needs its own design and security review before it is added.
