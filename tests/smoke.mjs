@@ -37,6 +37,9 @@ try {
     await page.waitForSelector('#connected:not([hidden])');
     const body = (await page.textContent('body')).replace(/\s+/g, ' ');
     check(await page.isVisible('#demo-banner'), 'demo banner shown');
+    check(await page.isVisible('.wordmark .logo-mark'), 'logo shown in the top bar');
+    check(await page.evaluate(async () => (await Promise.all(['link[rel=icon]', 'link[rel=apple-touch-icon]']
+      .map(async sel => (await fetch(document.querySelector(sel).href)).ok))).every(Boolean)), 'favicon and home-screen icon load');
     check(body.includes('1 of 3 chapters approved'), 'volume progress from demo data');
     check(body.includes('Draft · PR #8 · not approved'), 'draft marked not approved');
     check(body.includes('2 drafts'), 'catalog counts 2 drafts');

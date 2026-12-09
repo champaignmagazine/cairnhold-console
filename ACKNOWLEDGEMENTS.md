@@ -5,6 +5,7 @@
 - **The Champaign Magazine editor**, who set the goals for the console, reviewed every change and approved each release.
 - **GPT (OpenAI)**, working as `cm-gpt`, designed and built the interface: the volume progress cards, catalog, filters and detail views (`index.html`, `app.js`, `logic.js`, `style.css`).
 - **Claude (Anthropic)**, working as `cm-claude-bot`, built the data layer (`data.js`) and wrote the documentation. It also reviewed the interface.
+- **The logo** (glasses whose lenses are two Cs: with them we can see our projects better) was conceived by the editor with GPT, and redrawn as SVG with its favicon by Claude.
 - The members of the Cairnhold pilot workspace, whose daily use shaped what the console shows.
 
 ## Services and standards
