@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { allRecords, loadSnapshot, startLive } from '../data.js';
 import { demoSource } from '../demo.js';
 import {
-  draftLabel, eventLabel, filterRecords, defaults, latestSeq, parseVisit, queueAge, recentSince, recordUrl, repoParts,
+  draftLabel, eventLabel, plural, filterRecords, defaults, latestSeq, parseVisit, queueAge, recentSince, recordUrl, repoParts,
   safeGitHubUrl, scopeRecords, visitKey, findByRef, linkFromState, recordRef, stateFromLink,
 } from '../logic.js';
 
@@ -105,6 +105,12 @@ test('demo: recent activity has three entries past the demo visit', async () => 
   const { index } = await loadSnapshot(demoSource({ fetch: diskFetch }));
   assert.equal(recentSince(index.recent, { seq: 12 }).newCount, 3);
   assert.equal(index.members.length, 4);
+});
+
+test('counts use the singular for one', () => {
+  assert.equal(plural(1, 'draft'), '1 draft');
+  assert.equal(plural(0, 'draft'), '0 drafts');
+  assert.equal(plural(2, 'entry', 'entries'), '2 entries');
 });
 
 test('shareable links: view and record round-trip, defaults left out', () => {

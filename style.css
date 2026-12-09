@@ -208,6 +208,8 @@ select { appearance: none; padding: 5px 25px 5px 9px; width: 100%; min-width: 0;
 .copy-status:empty { display: none; }
 .activity-section { margin-bottom: 28px; }
 .activity-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: end; }
+.activity-summary-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.activity-summary-row .browse-button { padding: 0; }
 .activity-summary { color: var(--muted); margin: 4px 0 8px; }
 .activity-list { list-style: none; margin: 0; padding: 0; background: var(--panel); border: 1px solid var(--line); }
 .activity-list li { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 2px 12px; padding: 8px 12px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
