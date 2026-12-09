@@ -7,6 +7,7 @@ Each release names the data layer it ships (`data.js`, a byte-identical copy of 
 - From GPT's review of 0.1.0: **Waiting on the approver: N** beside the activity summary jumps to the approval queue; the demo's sidebar says it includes simulated pull requests instead of showing the local-mode note; result counts say "1 draft", not "1 drafts".
 - **Recent activity: what changed since your last visit** (issue #8). The newest log entries with time, type, author and link; entries past your last visit from this browser are marked **New**. **Mark all as seen**, **Show all**, and **Forget my visits**, which deletes the stored visits and stops storing them. The browser keeps only a log position and a time per workspace, in local storage; the demo stores nothing.
 - **Members** in the side rail: type, tier, GitHub account and scopes.
+- **Shareable links** (issue #10). The address's `#` part follows the view (volume, tab, search, filters, sort, page, picked record), and **Copy link** copies it. Opening a link restores the view after connecting; a linked record that is gone (for example a merged or closed draft) is reported. Unknown or malformed link values are ignored. Links never carry the token.
 
 ## 0.1.0 (2026-12-09)
 

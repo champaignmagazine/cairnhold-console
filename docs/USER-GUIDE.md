@@ -52,6 +52,7 @@ The page checks GitHub about once a minute and refreshes by itself when anything
   - **All records / On main / Open PR drafts** chooses what to include.
   - **Filters** narrow by collection, status, category and date. **Sort** orders the list.
   - Selecting a record shows its fields, its category labels, its file, a link to it on GitHub, and its **connections**: other records that name it or that it names.
+  - **Shareable links.** The address bar follows what you are looking at: volume, tab, search, filters, sort, page and the record you picked. **Copy link** copies it. Whoever opens it sees the same view after connecting with their own token; without access to the repository they see nothing.
 
 ### Drafts are always marked
 
@@ -67,6 +68,7 @@ Where a workspace defines colours for its category labels, each label shows its 
 - To mark what is new since your last visit, the page keeps in your browser's local storage, for each workspace you open, only how far into the log you had seen and when (for example `{"seq": 816, "at": "2026-12-09T01:00:00Z"}`), under a key naming the repository. No token, titles or other content. It stays until you press **Forget my visits** or clear the site's data. The demo stores nothing.
 - The token is kept in the tab's session storage and sent only to `https://api.github.com`. The page's Content Security Policy blocks connections to any other site.
 - The page uses no analytics, cookies, fonts or scripts from other sites.
+- A shareable link holds the repository name, your view (volume, tab, search text, filters, sort, page) and a record's collection and ID, after a `#`. It never holds the token. Browsers never send the part after `#` to the host, and the page sends no referrer, so GitHub Pages does not see it. Anyone you send the link to can read what it holds, including the search text and record ID, so don't search for something you wouldn't put in a message.
 - The page's files are served by GitHub Pages. Pages sees that someone loaded the page, but never the token or the data.
 - Anyone can open the page, but it shows nothing without a token that can already read the repository. A private repository stays private.
 

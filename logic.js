@@ -140,3 +140,62 @@ export function eventLabel(type) {
   const text = String(type ?? '').replace(/[._]+/g, ' ').trim();
   return text ? text[0].toUpperCase() + text.slice(1) : 'Event';
 }
+
+// Shareable links. The view lives in the URL's #fragment, which browsers never send to the page's host.
+// It carries only the view (volume, tab, search, filters, sort, page) and a record's collection and ID:
+// never the token, and nothing a reader without access to the repository could not already see in a link.
+const views = ['all', 'main', 'drafts'];
+const sorts = ['index', 'newest', 'oldest', 'title'];
+const linkKeys = { group: 'volume', view: 'tab', query: 'q', collection: 'collection', status: 'status',
+  category: 'category', date: 'date', sort: 'sort', page: 'page' };
+const maxText = 180;
+
+export function recordRef(record) {
+  if (!record || typeof record.id !== 'string') return null;
+  return { collection: typeof record.collection === 'string' ? record.collection : '', id: record.id,
+    pr: record.draft && Number.isSafeInteger(record.pr?.number) ? record.pr.number : null };
+}
+
+export function linkFromState(state, ref) {
+  const params = new URLSearchParams();
+  for (const [name, key] of Object.entries(linkKeys)) {
+    const value = state[name];
+    if (value === defaults[name] || value == null || value === '') continue;
+    params.set(key, String(value));
+  }
+  if (ref?.id) {
+    params.set('record', ref.collection ? `${ref.collection}:${ref.id}` : ref.id);
+    if (ref.pr) params.set('pr', String(ref.pr));
+  }
+  return params.toString();
+}
+
+// Reads a #fragment back. Anything unknown, too long or malformed is dropped, never trusted.
+export function stateFromLink(hash) {
+  const params = new URLSearchParams(String(hash ?? '').replace(/^#/, ''));
+  const state = { ...defaults };
+  for (const [name, key] of Object.entries(linkKeys)) {
+    const value = params.get(key);
+    if (value == null || value.length > maxText) continue;
+    if (name === 'view') { if (views.includes(value)) state.view = value; }
+    else if (name === 'sort') { if (sorts.includes(value)) state.sort = value; }
+    else if (name === 'page') { const page = Number(value); if (Number.isSafeInteger(page) && page > 0 && page <= 10000) state.page = page; }
+    else state[name] = value;
+  }
+  let ref = null;
+  const record = params.get('record');
+  if (record && record.length <= maxText) {
+    const split = record.indexOf(':');
+    const pr = Number(params.get('pr'));
+    ref = { collection: split > 0 ? record.slice(0, split) : '', id: split > 0 ? record.slice(split + 1) : record,
+      pr: Number.isSafeInteger(pr) && pr > 0 ? pr : null };
+    if (!ref.id) ref = null;
+  }
+  return { state, ref };
+}
+
+export function findByRef(records, ref) {
+  if (!ref) return null;
+  return records.find(record => record.id === ref.id && (!ref.collection || record.collection === ref.collection)
+    && (ref.pr ? record.draft && record.pr?.number === ref.pr : !record.draft)) ?? null;
+}

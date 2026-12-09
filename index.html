@@ -106,9 +106,13 @@
             <button type="button" data-view="drafts" aria-pressed="false">Open PR drafts</button>
           </div>
           <div class="toolbar">
-            <button type="button" id="filter-toggle" class="control" aria-expanded="false" aria-controls="filter-panel">Filters <span id="filter-count" class="filter-count" hidden></span></button>
+            <div class="toolbar-group">
+              <button type="button" id="filter-toggle" class="control" aria-expanded="false" aria-controls="filter-panel">Filters <span id="filter-count" class="filter-count" hidden></span></button>
+              <button type="button" id="copy-link" class="control" aria-label="Copy a link to this view" title="Copy a link to this view">Copy link</button>
+            </div>
             <label class="sort-control"><span class="sr-only">Sort records</span><select id="sort"><option value="index">Index order</option><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="title">Title A–Z</option></select></label>
           </div>
+          <p id="copy-status" class="copy-status" role="status"></p>
           <div id="filter-panel" class="filter-panel" hidden>
             <label>Collection<select id="collection"></select></label>
             <label>Status<select id="status"></select></label>
