@@ -2,7 +2,7 @@
 
 Each release names the data layer it ships (`data.js`, a byte-identical copy of `console/data.js` from the Cairnhold tool) and the Cairnhold workspace versions it works with.
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-09)
 
 First versioned release of the hosted console.
 
