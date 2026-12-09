@@ -53,6 +53,7 @@ The page checks GitHub about once a minute and refreshes by itself when anything
   - **Filters** narrow by collection, status, category and date. **Sort** orders the list.
   - Selecting a record shows its fields, its category labels, its file, a link to it on GitHub, and its **connections**: other records that name it or that it names.
   - **Shareable links.** The address bar follows what you are looking at: volume, tab, search, filters, sort, page and the record you picked. **Copy link** copies it. Whoever opens it sees the same view after connecting with their own token; without access to the repository they see nothing.
+- **View as of** (GitHub mode). Above the volume cards, pick a date and time and press **View**, or use **24 hours ago** or **1 week ago**, to see the workspace as it stood then: the last change on `main` before that time. A banner says it is historical and names the commit. It shows approved work only (no drafts) and does not update. **Back to the live view** returns. The time is part of the link, so you can share a historical view.
 
 ### Drafts are always marked
 
