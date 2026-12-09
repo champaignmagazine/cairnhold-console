@@ -203,6 +203,9 @@ select { appearance: none; padding: 5px 25px 5px 9px; width: 100%; min-width: 0;
 .progress-section { margin-bottom: 28px; }
 .progress-section .catalog-heading { align-items: start; }
 .progress-section .result-count { white-space: normal; text-align: end; }
+.toolbar-group { display: flex; gap: 6px; }
+.copy-status { color: var(--muted); font-size: .84rem; margin: 4px 0; overflow-wrap: anywhere; }
+.copy-status:empty { display: none; }
 .activity-section { margin-bottom: 28px; }
 .activity-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: end; }
 .activity-summary { color: var(--muted); margin: 4px 0 8px; }

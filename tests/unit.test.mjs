@@ -7,7 +7,7 @@ import { allRecords, loadSnapshot, startLive } from '../data.js';
 import { demoSource } from '../demo.js';
 import {
   draftLabel, eventLabel, filterRecords, defaults, latestSeq, parseVisit, queueAge, recentSince, recordUrl, repoParts,
-  safeGitHubUrl, scopeRecords, visitKey,
+  safeGitHubUrl, scopeRecords, visitKey, findByRef, linkFromState, recordRef, stateFromLink,
 } from '../logic.js';
 
 // A fetch that reads the demo files from disk, so demoSource runs as it does in the browser.
@@ -105,4 +105,33 @@ test('demo: recent activity has three entries past the demo visit', async () => 
   const { index } = await loadSnapshot(demoSource({ fetch: diskFetch }));
   assert.equal(recentSince(index.recent, { seq: 12 }).newCount, 3);
   assert.equal(index.members.length, 4);
+});
+
+test('shareable links: view and record round-trip, defaults left out', () => {
+  assert.equal(linkFromState(defaults, null), '');
+  const state = { ...defaults, group: 'v1', view: 'drafts', query: 'cut-off & time', category: 'GOV', sort: 'newest', page: 2 };
+  const ref = { collection: 'decisions', id: 'DEC-2026-003', pr: 7 };
+  const back = stateFromLink(`#${linkFromState(state, ref)}`);
+  assert.deepEqual(back, { state, ref });
+  assert.deepEqual(stateFromLink('#record=EV:1').ref, { collection: 'EV', id: '1', pr: null }, 'first colon splits collection');
+});
+
+test('shareable links: unknown or bad values are dropped, never trusted', () => {
+  const { state, ref } = stateFromLink('#tab=admin&sort=evil&page=-3&q=' + 'x'.repeat(181) + '&token=secret&pr=abc&record=');
+  assert.deepEqual(state, defaults);
+  assert.equal(ref, null);
+  assert.equal(stateFromLink('#record=a&pr=0').ref.pr, null);
+  assert.ok(!('token' in state));
+});
+
+test('shareable links: a record reference finds only the matching main record or draft', async () => {
+  const snap = await loadSnapshot(demoSource({ fetch: diskFetch }));
+  const records = allRecords(snap, { drafts: true });
+  const draft = records.find(r => r.draft);
+  const main = records.find(r => !r.draft);
+  assert.equal(findByRef(records, recordRef(draft)), draft);
+  assert.equal(findByRef(records, recordRef(main)), main);
+  assert.equal(findByRef(records, { ...recordRef(draft), pr: 9999 }), null);
+  assert.equal(findByRef(records, { collection: '', id: 'NOPE', pr: null }), null);
+  assert.equal(recordRef({}), null);
 });
