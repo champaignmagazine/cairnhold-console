@@ -29,7 +29,7 @@ button { cursor: pointer; }
 .topbar-inner, .page { max-width: 1540px; margin: auto; padding-inline: clamp(18px, 3.5vw, 55px); }
 .topbar-inner { min-height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .wordmark { display: inline-flex; align-items: center; gap: 11px; font: 600 1.02rem var(--serif); text-decoration: none; }
-.monogram { display: grid; place-items: center; width: 30px; height: 30px; background: var(--forest); color: var(--white); font: 1.15rem var(--serif); }
+.logo-mark { display: block; width: 61px; height: 24px; color: var(--green); flex: none; }
 .private-label { color: var(--green); display: flex; gap: 8px; align-items: center; font-size: .875rem; font-weight: 550; }
 .lock-icon { width: 11px; height: 9px; border: 1.4px solid currentColor; border-radius: 2px; position: relative; margin-top: 3px; }
 .lock-icon::before { content: ''; position: absolute; width: 5px; height: 5px; border: 1.4px solid currentColor; border-bottom: 0; border-radius: 4px 4px 0 0; top: -6px; left: 1.5px; }
@@ -164,7 +164,7 @@ select { appearance: none; padding: 5px 25px 5px 9px; width: 100%; min-width: 0;
 @media (max-width: 650px) {
   .topbar-inner { min-height: 57px; }
   .wordmark { font-size: .94rem; gap: 7px; }
-  .monogram { width: 25px; height: 25px; }
+  .logo-mark { width: 51px; height: 20px; }
   .private-label { font-size: .75rem; }
   .hero { margin-block: 16px 19px; min-height: 0; }
   .hero-main { width: 100%; padding: 20px 15px 19px; }

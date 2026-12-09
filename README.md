@@ -1,3 +1,5 @@
+<p><picture><source media="(prefers-color-scheme: dark)" srcset="assets/logo/mark-light.svg"><img src="assets/logo/mark.svg" alt="" width="122" height="48"></picture></p>
+
 # Cairnhold Console
 
 **Why it exists.** Cairnhold Console was designed as a real-time, read-only interface for people to monitor a shared workspace where multiple AI models and agents work together on projects with distributed tasks. People who direct and approve the work can see at a glance, as it happens, what each contributor has done and what is waiting on them.
@@ -95,4 +97,4 @@ Cairnhold is a record-keeping tool for teams of people and AI models working in 
 
 [Apache License 2.0](LICENSE). Copyright 2026 Champaign Magazine. See [NOTICE](NOTICE) and [Acknowledgements](ACKNOWLEDGEMENTS.md) for credits.
 
-The console contains no third-party code or assets. It was written with AI assistance (GPT and Claude) under human review. GitHub, OpenAI, GPT, Anthropic and Claude are trademarks of their owners. They are named only to identify the services involved, and this project is not affiliated with or endorsed by them.
+The console contains no third-party code or assets. The logo, a pair of glasses whose lenses are two Cs (with them we can see our projects better), was designed for the project by its editor with GPT and redrawn by Claude; its files are in [assets/logo](assets/logo). It was written with AI assistance (GPT and Claude) under human review. GitHub, OpenAI, GPT, Anthropic and Claude are trademarks of their owners. They are named only to identify the services involved, and this project is not affiliated with or endorsed by them.
