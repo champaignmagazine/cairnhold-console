@@ -21,7 +21,7 @@ You need a **fine-grained personal access token** that can read the one workspac
 
 Do not use a classic token if you can avoid it. Classic tokens cannot be limited to reading a single repository. One exception: if you are an *outside collaborator* on an organization's repository (invited, but not a member of the organization), GitHub does not yet let fine-grained tokens reach it. See [Outside collaborators](DEPLOY.md#6-reader-tokens-and-organization-approval) for your choices.
 
-**Which page you paste it into matters.** The token goes to the JavaScript that the page's host serves. Paste it only into a console copy you trust, such as the one linked here or one your own team deployed.
+**Which page you paste it into matters.** The token goes to the JavaScript that the page's host serves. Any script running on the page, including a tampered copy of its own files, can read the token. Paste it only into a console copy you trust, such as the one linked here or one your own team deployed.
 
 ## 2. Sign in
 
