@@ -14,6 +14,9 @@ const recent = [3, 2, 1].map(seq => ({ seq, received_time: `2026-12-0${seq}T12:0
   author: 'member', title: `Mock entry ${seq}`, url: `https://github.com/o/r/pull/${seq}` }));
 const INDEX = JSON.stringify({ schema: 1, view: 'index', built_at_seq: 3, as_of: '2026-12-03T12:00:00Z', commit: 'c0',
   workspace: 'mock', collections: [], records: [], links: [], recent, progress: [] });
+const INDEX_OLD = JSON.stringify({ schema: 1, view: 'index', built_at_seq: 1, as_of: '2026-12-01T12:00:00Z', commit: 'c-old',
+  workspace: 'mock', collections: [], records: [], links: [], recent: recent.slice(2), progress: [] });
+const OLD_COMMIT = JSON.stringify([{ sha: 'old1234aaaa', commit: { committer: { date: '2026-12-01T12:30:00Z' } } }]);
 const visitKey = 'cairnhold.console.lastVisit.github:o/r';
 const cors = extra => ({ 'access-control-allow-origin': '*', 'content-type': 'application/json',
   'access-control-expose-headers': 'X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, Retry-After', ...extra });
@@ -115,8 +118,10 @@ try {
     const context = await browser.newContext({ viewport });
     await context.route('https://api.github.com/**', route => {
       const u = new URL(route.request().url());
+      const old = u.searchParams.get('ref') === 'old1234aaaa';
       const body = u.pathname.endsWith('/commits/main') ? 'abc1234' : u.pathname.endsWith('/pulls') ? '[]'
-        : u.pathname.endsWith('views/index.json') ? INDEX : '{}';
+        : u.pathname.endsWith('/commits') ? OLD_COMMIT
+        : u.pathname.endsWith('views/index.json') ? (old ? INDEX_OLD : INDEX) : '{}';
       return route.fulfill({ status: 200, body, headers: cors({ 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '4999' }) });
     });
     const open = async () => {
@@ -135,6 +140,27 @@ try {
     check(!/test-token/.test(ok.url()) && !/test-token/.test(await ok.textContent('#copy-status')), 'token never in the address or the copied link');
     const stored = await ok.evaluate(key => localStorage.getItem(key), visitKey);
     check(JSON.parse(stored ?? '{}').seq === 3 && !/test-token|Mock entry/.test(stored), `visit stores only position and time: ${stored}`);
+
+    // View as of: one read of main before the chosen time, clearly marked, shareable, and back to live in one click.
+    await ok.click('[data-days-ago="7"]');
+    await ok.waitForSelector('#history-banner:not([hidden])');
+    check(/Historical view/.test(await ok.textContent('#history-text')) && /old1234/.test(await ok.textContent('#history-text')), 'history banner names the commit');
+    check(/^History · as of/.test(await ok.textContent('#connection-status')), 'status says history');
+    check(await ok.locator('#activity li').count() === 1, 'history shows the log as it was (1 entry)');
+    check(/asof=/.test(ok.url()), 'the history view is in the link');
+    const storedAfter = await ok.evaluate(key => JSON.parse(localStorage.getItem(key)).seq, visitKey);
+    check(storedAfter === 3, `history does not move the last-visit mark back (${storedAfter})`);
+    const historyLink = ok.url();
+    await ok.click('#history-live');
+    await ok.waitForFunction(() => document.getElementById('history-banner').hidden && /last successful refresh/.test(document.getElementById('connection-status').textContent));
+    check(!/asof=/.test(ok.url()) && await ok.locator('#activity li').count() === 3, 'back to the live view');
+    const past = await context.newPage();
+    await past.goto(historyLink);
+    await past.fill('#token', 'test-token');
+    await past.click('#connect-button');
+    await past.waitForSelector('#history-banner:not([hidden])');
+    check(true, 'a shared history link opens the history view');
+    await past.close();
     await ok.evaluate(key => localStorage.setItem(key, JSON.stringify({ seq: 1, at: '2026-12-01T13:00:00Z' })), visitKey);
     await ok.close();
     const again = await open();

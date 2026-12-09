@@ -9,6 +9,8 @@ Each release names the data layer it ships (`data.js`, a byte-identical copy of 
 - **Recent activity: what changed since your last visit** (issue #8). The newest log entries with time, type, author and link; entries past your last visit from this browser are marked **New**. **Mark all as seen**, **Show all**, and **Forget my visits**, which deletes the stored visits and stops storing them. The browser keeps only a log position and a time per workspace, in local storage; the demo stores nothing.
 - **Members** in the side rail: type, tier, GitHub account and scopes.
 - **Shareable links** (issue #10). The address's `#` part follows the view (volume, tab, search, filters, sort, page, picked record), and **Copy link** copies it. Opening a link restores the view after connecting; a linked record that is gone (for example a merged or closed draft) is reported. Unknown or malformed link values are ignored. Links never carry the token.
+- **View as of** (issue #9, GitHub mode). Pick a date and time, or **24 hours ago** / **1 week ago**, to see the workspace as it stood at the last change on main before then: approved work only, no drafts, no live updates, under a banner naming the commit, with **Back to the live view**. The time is part of a shareable link. A historical view never moves the last-visit mark.
+- Fix: opening a shared link and then signing in now connects. Before, the page tried to reload an address that differed only after `#`, which browsers don't reload, so nothing happened.
 
 ## 0.1.0 (2026-12-09)
 

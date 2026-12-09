@@ -53,6 +53,7 @@
       <p id="connect-error" class="notice" role="alert" hidden></p>
     </section>
     <p id="demo-banner" class="demo-banner" role="note" hidden>Demo: everything shown here is made-up sample data. <a href="./">Connect to your own workspace</a></p>
+    <p id="history-banner" class="history-banner" role="note" hidden><span id="history-text"></span> <button id="history-live" type="button" class="control">Back to the live view</button></p>
     <p id="notice" class="notice" role="status" hidden></p>
 
     <div id="connected" hidden>
@@ -60,6 +61,12 @@
         <div class="catalog-heading">
           <div><p class="eyebrow">Editorial progress</p><h2 id="progress-heading">Where the volumes stand</h2></div>
           <p id="workspace-time" class="result-count"></p>
+        </div>
+        <div id="as-of-control" class="as-of-control" hidden>
+          <label>View as of <input id="as-of-input" type="datetime-local"></label>
+          <button id="as-of-go" type="button" class="control">View</button>
+          <button type="button" class="control" data-days-ago="1">24 hours ago</button>
+          <button type="button" class="control" data-days-ago="7">1 week ago</button>
         </div>
         <div id="progress" class="progress-grid"></div>
       </section>

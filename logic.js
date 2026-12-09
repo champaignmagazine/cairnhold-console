@@ -12,7 +12,7 @@ export const facets = {
 };
 export const defaults = {
   group: '', view: 'all', query: '', collection: '', status: '',
-  category: '', date: '', sort: 'index', page: 1,
+  category: '', date: '', sort: 'index', page: 1, asOf: '',
 };
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
@@ -153,7 +153,7 @@ export function eventLabel(type) {
 const views = ['all', 'main', 'drafts'];
 const sorts = ['index', 'newest', 'oldest', 'title'];
 const linkKeys = { group: 'volume', view: 'tab', query: 'q', collection: 'collection', status: 'status',
-  category: 'category', date: 'date', sort: 'sort', page: 'page' };
+  category: 'category', date: 'date', sort: 'sort', page: 'page', asOf: 'asof' };
 const maxText = 180;
 
 export function recordRef(record) {
@@ -185,6 +185,7 @@ export function stateFromLink(hash) {
     if (value == null || value.length > maxText) continue;
     if (name === 'view') { if (views.includes(value)) state.view = value; }
     else if (name === 'sort') { if (sorts.includes(value)) state.sort = value; }
+    else if (name === 'asOf') { const at = asOfTime(value); if (at) state.asOf = at; }
     else if (name === 'page') { const page = Number(value); if (Number.isSafeInteger(page) && page > 0 && page <= 10000) state.page = page; }
     else state[name] = value;
   }
@@ -198,6 +199,23 @@ export function stateFromLink(hash) {
     if (!ref.id) ref = null;
   }
   return { state, ref };
+}
+
+// "View as of": a UTC time in the past, written as ISO 8601 with a Z. Anything else is not a time to travel to.
+export function asOfTime(value, now = Date.now()) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/.test(value)) return '';
+  const time = Date.parse(value);
+  return Number.isFinite(time) && time < now && time > Date.UTC(2000, 0, 1) ? new Date(time).toISOString() : '';
+}
+
+// A local date-time from a datetime-local input, or a number of days ago, as an asOf time.
+export function asOfFromInput(local, now = Date.now()) {
+  if (typeof local !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(local)) return '';
+  return asOfTime(new Date(local).toISOString(), now);
+}
+
+export function asOfDaysAgo(days, now = Date.now()) {
+  return asOfTime(new Date(now - days * 86400000).toISOString(), now);
 }
 
 export function findByRef(records, ref) {

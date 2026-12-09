@@ -7,7 +7,7 @@ import { allRecords, loadSnapshot, startLive } from '../data.js';
 import { demoSource } from '../demo.js';
 import {
   draftLabel, eventLabel, nextTheme, plural, filterRecords, defaults, latestSeq, parseVisit, queueAge, recentSince, recordUrl, repoParts,
-  safeGitHubUrl, scopeRecords, visitKey, findByRef, linkFromState, recordRef, stateFromLink,
+  safeGitHubUrl, scopeRecords, visitKey, asOfDaysAgo, asOfFromInput, asOfTime, findByRef, linkFromState, recordRef, stateFromLink,
 } from '../logic.js';
 
 // A fetch that reads the demo files from disk, so demoSource runs as it does in the browser.
@@ -140,6 +140,18 @@ test('shareable links: a record reference finds only the matching main record or
   assert.equal(findByRef(records, { ...recordRef(draft), pr: 9999 }), null);
   assert.equal(findByRef(records, { collection: '', id: 'NOPE', pr: null }), null);
   assert.equal(recordRef({}), null);
+});
+
+test('view as of: only past UTC times are accepted, and links carry them', () => {
+  const now = Date.parse('2026-12-09T12:00:00Z');
+  assert.equal(asOfTime('2026-12-01T06:05Z', now), '2026-12-01T06:05:00.000Z');
+  for (const bad of ['2026-12-10T00:00:00Z', '2026-12-01', '2026-12-01T06:05', '1999-12-31T00:00:00Z', 'yesterday', '', null])
+    assert.equal(asOfTime(bad, now), '', String(bad));
+  assert.equal(asOfDaysAgo(7, now), '2026-12-02T12:00:00.000Z');
+  assert.equal(asOfFromInput('not a time', now), '');
+  assert.ok(asOfFromInput('2026-12-01T09:30', now).startsWith('2026-12-01T'));
+  assert.equal(stateFromLink(`#${linkFromState({ ...defaults, asOf: '2026-12-01T06:05:00.000Z' }, null)}`).state.asOf, '2026-12-01T06:05:00.000Z');
+  assert.equal(stateFromLink('#asof=2999-01-01T00:00:00Z').state.asOf, '');
 });
 
 test('theme button cycles system, dark, light', () => {

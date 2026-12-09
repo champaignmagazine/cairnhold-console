@@ -1,8 +1,8 @@
-import { allRecords, CONSOLE_DATA_VERSION, githubSource, linksOf, localSource, startLive } from './data.js';
+import { allRecords, CONSOLE_DATA_VERSION, githubSource, linksOf, loadSnapshot, localSource, startLive } from './data.js';
 import {
   defaults, draftLabel, eventLabel, facets, filterOptions, filterRecords, latestSeq, overlappingDrafts,
   nextTheme, pageSize, parseVisit, plural, queueAge, recentSince, recordKey, recordUrl, repoParts, safeGitHubUrl, scopeRecords, stages,
-  visitKey, visitPrefix, findByRef, linkFromState, recordRef, stateFromLink,
+  visitKey, visitPrefix, asOfDaysAgo, asOfFromInput, findByRef, linkFromState, recordRef, stateFromLink,
 } from './logic.js';
 import { demoSource } from './demo.js';
 
@@ -73,6 +73,8 @@ function resetWorkspace() {
   showAllActivity = false;
   pinned = false;
   $('copy-status').textContent = '';
+  $('history-banner').hidden = true;
+  $('as-of-input').value = '';
   for (const id of ['progress', 'volume-nav', 'queue', 'members', 'activity', 'integrity', 'source-info', 'records', 'detail', 'active-filters']) {
     $(id).replaceChildren();
   }
@@ -113,7 +115,11 @@ function connect(nextSource) {
   $('retry').hidden = true;
   notice('notice', '');
   setConnection('Connecting');
-  const clock = iso => new Date(iso).toLocaleTimeString();
+  const at = source.mode === 'github' ? pendingLink?.state.asOf : '';
+  if (at) {
+    loadHistory(at, current);
+    return;
+  }
   stop = startLive(source, (update, { checkedAt, loadedAt }) => {
     if (current !== generation) return;
     if (update) {
@@ -125,29 +131,78 @@ function connect(nextSource) {
     if (source.mode === 'demo') { setConnection('Demo · made-up sample data'); showFooter(); return; }
     setConnection(`${source.mode === 'local' ? 'Local clone' : 'GitHub'} · checked ${clock(checkedAt)} · last successful refresh ${clock(loadedAt)}`);
     showFooter();
-  }, {
-    onError(error) {
-      if (current !== generation) return;
-      showFooter();
-      if (error.rateLimited) {
-        // Not a refused sign-in: keep the token and the data shown, and let the next check try again.
-        const until = error.resetAt ? ` until ${clock(error.resetAt)}` : '';
-        setConnection(`GitHub rate limit reached${until} · last successful refresh ${error.loadedAt ? clock(error.loadedAt) : 'none yet'}`);
-        notice('notice', `GitHub's request limit for this token is used up${until}. The page keeps the last data and refreshes by itself after that.`);
-        return;
-      }
-      if (source.mode === 'github' && [401, 403, 404].includes(error.status)) {
-        const full = `${source.owner}/${source.repo}`;
-        disconnect();
-        $('repo').value = full;
-        notice('connect-error', 'GitHub denied this request. Check the repository, token access, and rate limit.');
-        return;
-      }
-      $('retry').hidden = false;
-      setConnection(`Refresh failed · last successful refresh ${error.loadedAt ? clock(error.loadedAt) : 'none yet'}`);
-      notice('notice', snapshot ? 'The last successful read is displayed. Retry to refresh it.' : 'Could not load the workspace. Retry to connect.');
-    },
-  });
+  }, { onError: error => handleError(error, current) });
+}
+
+const clock = iso => new Date(iso).toLocaleTimeString();
+const dateTime = iso => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+// "View as of": one read of main at the last commit before `at`. No drafts and no live updates.
+async function loadHistory(at, current) {
+  setConnection('Loading the workspace as it was');
+  try {
+    const update = await loadSnapshot(source, { at });
+    if (current !== generation) return;
+    snapshot = update;
+    render();
+    const when = update.at ? dateTime(update.at) : dateTime(at);
+    setConnection(`History · as of ${when}`);
+    $('history-text').textContent = `Historical view: the workspace as it stood at ${when}${update.sha ? ` (commit ${update.sha.slice(0, 7)})` : ''}, the last change before ${dateTime(at)}. Approved work on main only: no drafts, and it does not update.`;
+    $('history-banner').hidden = false;
+  } catch (error) {
+    if (current !== generation) return;
+    if (/^no commit/.test(error.message ?? '')) {
+      setConnection('History · nothing that early');
+      $('history-text').textContent = `The workspace has no changes on main before ${dateTime(at)}. Pick a later time.`;
+      $('history-banner').hidden = false;
+      $('connected').hidden = true;
+      return;
+    }
+    handleError(error, current);
+  }
+  showFooter();
+}
+
+function viewAsOf(at) {
+  if (!at) {
+    notice('notice', 'Pick a date and time in the past.');
+    return;
+  }
+  state = { ...state, asOf: at };
+  writeLink(pinned ? findSelected() : null);
+  connect(source);
+}
+
+function backToLive() {
+  state = { ...state, asOf: '' };
+  writeLink(pinned ? findSelected() : null);
+  connect(source);
+}
+
+function findSelected() {
+  return snapshot ? allRecords(snapshot, { drafts: true }).find(record => recordKey(record) === selected) ?? null : null;
+}
+
+function handleError(error, current) {
+  if (current !== generation) return;
+  showFooter();
+  if (error.rateLimited) {
+    // Not a refused sign-in: keep the token and the data shown, and let the next check try again.
+    const until = error.resetAt ? ` until ${clock(error.resetAt)}` : '';
+    setConnection(`GitHub rate limit reached${until} · last successful refresh ${error.loadedAt ? clock(error.loadedAt) : 'none yet'}`);
+    notice('notice', `GitHub's request limit for this token is used up${until}. The page keeps the last data and refreshes by itself after that.`);
+    return;
+  }
+  if (source.mode === 'github' && [401, 403, 404].includes(error.status)) {
+    const full = `${source.owner}/${source.repo}`;
+    disconnect();
+    $('repo').value = full;
+    notice('connect-error', 'GitHub denied this request. Check the repository, token access, and rate limit.');
+    return;
+  }
+  $('retry').hidden = false;
+  setConnection(`Refresh failed · last successful refresh ${error.loadedAt ? clock(error.loadedAt) : 'none yet'}`);
+  notice('notice', snapshot ? 'The last successful read is displayed. Retry to refresh it.' : 'Could not load the workspace. Retry to connect.');
 }
 
 function disconnect() {
@@ -406,7 +461,9 @@ function submitConnection() {
   next.search = '';
   // The #fragment is kept, so a shared link still opens its view after signing in.
   next.searchParams.set('repo', repository);
-  if (savedConnection().repository === repository) location.replace(next);
+  // Reload only when the address changes: replacing an address that differs only after '#' would not reload,
+  // so a shared link opened before signing in would never connect.
+  if (savedConnection().repository === repository && next.href !== location.href) location.replace(next);
   else connect(githubSource({ ...parts, token }));
 }
 
@@ -745,6 +802,7 @@ function render() {
   if (snapshot.sha) $('source-info').append(el('small', '', `Read at commit ${snapshot.sha.slice(0, 7)}`));
   if (pendingLink) applyLink();
   if (state.group && !snapshot.progress.some(group => group.id === state.group)) state.group = '';
+  $('as-of-control').hidden = source.mode !== 'github';
   renderVolumeNavigation();
   renderProgress();
   renderActivity();
@@ -753,7 +811,7 @@ function render() {
   renderIntegrity();
   renderCatalog();
   // Remember how far this reader has seen. The marks on screen keep using the visit read at connect.
-  if (source.mode !== 'demo') writeVisit(latestSeq(index));
+  if (source.mode !== 'demo' && !snapshot.at) writeVisit(latestSeq(index));
 }
 
 $('theme-toggle').addEventListener('click', switchTheme);
@@ -779,6 +837,12 @@ $('jump-queue').addEventListener('click', () => {
   $('queue-heading').focus();
 });
 $('copy-link').addEventListener('click', copyLink);
+$('as-of-go').addEventListener('click', () => viewAsOf(asOfFromInput($('as-of-input').value)));
+$('as-of-control').addEventListener('click', event => {
+  const days = Number(event.target.closest('button')?.dataset.daysAgo);
+  if (days) viewAsOf(asOfDaysAgo(days));
+});
+$('history-live').addEventListener('click', backToLive);
 window.addEventListener('hashchange', () => {
   // A link pasted into this tab's address bar: open its view.
   if (!snapshot?.index) return;
@@ -789,7 +853,7 @@ $('mark-seen').addEventListener('click', () => {
   const seq = latestSeq(snapshot?.index);
   if (seq == null) return;
   lastVisit = { seq, at: new Date().toISOString() };
-  if (source.mode !== 'demo') writeVisit(seq);
+  if (source.mode !== 'demo' && !snapshot.at) writeVisit(seq);
   renderActivity();
   $('activity-heading').focus();
 });
