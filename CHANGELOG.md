@@ -10,6 +10,7 @@ First versioned release of the hosted console.
 - The status line shows the last successful refresh. A rate limit keeps the token and the data, and says when GitHub resets it.
 - The page refuses to run inside a frame (GitHub Pages cannot send `frame-ancestors`).
 - **Demo mode:** "Try the demo" on the connect form, or `?demo` in the address, shows a made-up sample workspace with no token. Its data (`demo/`) was built by the Cairnhold engine from a sample workspace and is read through the same data layer. README screenshot and a version compatibility table.
+- **Tests and CI:** unit tests (`npm test`) on the logic, the demo data and refresh recovery, and a browser smoke test (`npm run smoke`) at desktop and phone widths, both run by GitHub Actions on every pull request.
 - Footer shows the console and data-layer versions and GitHub requests left this hour.
 - Token help: link from the connect form, outside-collaborator limitation, hidden prompt in `tools/check-workspace.mjs`, note that readers trust the host's JavaScript.
 

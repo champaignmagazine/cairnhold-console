@@ -1,0 +1,79 @@
+// Unit tests for the console's pure code and the demo data. No network, no browser.
+// Run: node --test tests/*.test.mjs   (Node 18 or later)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { allRecords, loadSnapshot, startLive } from '../data.js';
+import { demoSource } from '../demo.js';
+import { draftLabel, filterRecords, defaults, queueAge, recordUrl, repoParts, safeGitHubUrl, scopeRecords } from '../logic.js';
+
+// A fetch that reads the demo files from disk, so demoSource runs as it does in the browser.
+const root = new URL('../', import.meta.url);
+const diskFetch = async url => {
+  try {
+    const body = await readFile(new URL(decodeURIComponent(url.replace(/^\.\//, '')), root), 'utf8');
+    return { ok: true, status: 200, text: async () => body };
+  } catch { return { ok: false, status: 404, text: async () => '' }; }
+};
+
+test('repository names: owner/name only', () => {
+  assert.deepEqual(repoParts('champaignmagazine/annals-2026'), { owner: 'champaignmagazine', repo: 'annals-2026' });
+  for (const bad of ['', 'a', 'a/b/c', 'https://github.com/a/b', 'a/..', '-a/b', 'a b/c', null]) assert.equal(repoParts(bad), null, String(bad));
+});
+
+test('links: only https://github.com without credentials', () => {
+  assert.equal(safeGitHubUrl('https://github.com/a/b/pull/1'), 'https://github.com/a/b/pull/1');
+  for (const bad of ['http://github.com/a', 'https://github.com.evil.example/a', 'javascript:alert(1)',
+    'https://user:pw@github.com/a', 'https://example.invalid/demo/pull/7', 'not a url']) assert.equal(safeGitHubUrl(bad), null, bad);
+});
+
+test('draft labels always say "not approved"', () => {
+  assert.equal(draftLabel(7), 'Draft · PR #7 · not approved');
+  for (const n of [0, -1, 1.5, '7', undefined]) assert.equal(draftLabel(n), 'Draft · not approved');
+});
+
+test('queue ages', () => {
+  assert.equal(queueAge(75600), '21 h 0 min');
+  assert.equal(queueAge(90061), '1 d 1 h');
+  assert.equal(queueAge(-1), '');
+});
+
+test('demo: one approved chapter, one in review, one drafting; two drafts never counted as approved', async () => {
+  const snap = await loadSnapshot(demoSource({ fetch: diskFetch }));
+  assert.deepEqual(snap.problems, []);
+  const v1 = snap.progress.find(g => g.id === 'I');
+  assert.deepEqual(Object.fromEntries(v1.units.map(u => [u.id, u.stage])), { ch01: 'approved', ch02: 'review', ch03: 'drafting' });
+  assert.equal(v1.counts.approved, 1);
+  const drafts = allRecords(snap).filter(r => r.draft);
+  assert.deepEqual(drafts.map(r => r.id).sort(), ['DEC-2026-003', 'EV-20261128-001']);
+  assert.ok(drafts.every(r => r.pr && r.pr.number));
+  assert.equal(allRecords(snap, { drafts: false }).length, 7);
+  assert.equal(snap.queue.waiting_on_approver.length, 2);
+  assert.ok(snap.integrity.chain.ok && snap.integrity.audit.ok);
+  // Draft links to the made-up example.invalid host are refused, so they render as plain text.
+  assert.equal(recordUrl(drafts[0], { mode: 'demo' }, snap), null);
+});
+
+test('catalog: "On main" hides drafts; search and filters find demo records', async () => {
+  const snap = await loadSnapshot(demoSource({ fetch: diskFetch }));
+  assert.ok(scopeRecords(snap, { ...defaults, view: 'main' }).every(r => !r.draft));
+  assert.equal(scopeRecords(snap, { ...defaults, view: 'drafts' }).length, 2);
+  const found = filterRecords(scopeRecords(snap, defaults), { ...defaults, query: 'museum' });
+  assert.deepEqual(found.map(r => r.id), ['EV-20261128-001']);
+});
+
+test('live refresh recovers after a failed read (fixture: one failed load, then "unchanged" answers)', async () => {
+  let failOnce = true;
+  const base = demoSource({ fetch: diskFetch });
+  const flaky = { ...base, async file(path, sha) {
+    if (failOnce && path === 'views/index.json') { failOnce = false; throw new Error('GitHub answered 502'); }
+    return base.file(path, sha);
+  } };
+  const updates = [], errors = [];
+  const stop = startLive(flaky, (s, meta) => updates.push({ loaded: !!s, ...meta }), { intervalMs: 5, onError: e => errors.push(e) });
+  await new Promise(r => setTimeout(r, 60));
+  stop();
+  assert.equal(errors.length, 1);
+  assert.ok(updates[0].loaded, 'the next check loads although nothing changed');
+  assert.ok(updates[0].loadedAt);
+});

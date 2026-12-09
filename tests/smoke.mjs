@@ -1,0 +1,77 @@
+// Browser smoke test at desktop and phone widths. Needs Node 18+, Python 3 and Playwright with Chromium:
+//   npm install --no-save playwright && npx playwright install chromium && node tests/smoke.mjs
+// Serves this folder with tools/serve.py (production headers) and mocks GitHub's API, so it needs no token.
+import { spawn } from 'node:child_process';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { chromium } from 'playwright';
+
+const PORT = 8123, BASE = `http://127.0.0.1:${PORT}`;
+const server = spawn('python3', ['tools/serve.py', '--port', String(PORT)], { stdio: 'ignore' });
+let failures = 0;
+const check = (ok, what) => { console.log(`${ok ? '  ok  ' : '  FAIL'}  ${what}`); if (!ok) failures++; };
+
+const INDEX = JSON.stringify({ schema: 1, view: 'index', built_at_seq: 1, as_of: '2026-12-01T00:00:00Z', commit: 'c0',
+  workspace: 'mock', collections: [], records: [], links: [], recent: [], progress: [] });
+const cors = extra => ({ 'access-control-allow-origin': '*', 'content-type': 'application/json',
+  'access-control-expose-headers': 'X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, Retry-After', ...extra });
+
+try {
+  await sleep(800);
+  const browser = await chromium.launch();
+  for (const [name, viewport] of [['desktop', { width: 1366, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
+    console.log(name);
+    // 1. Demo mode: no token, no request outside the site, no script errors.
+    const page = await browser.newPage({ viewport });
+    const errors = [], outside = [];
+    page.on('pageerror', e => errors.push(String(e)));
+    page.on('console', m => { if (m.type() === 'error' && !/local\.json/.test(m.location().url) && !/404/.test(m.text())) errors.push(m.text()); });
+    page.on('request', r => { if (!r.url().startsWith(BASE)) outside.push(r.url()); });
+    await page.goto(`${BASE}/`);
+    await page.click('#demo-button');
+    await page.waitForSelector('#connected:not([hidden])');
+    const body = (await page.textContent('body')).replace(/\s+/g, ' ');
+    check(await page.isVisible('#demo-banner'), 'demo banner shown');
+    check(body.includes('1 of 3 chapters approved'), 'volume progress from demo data');
+    check(body.includes('Draft · PR #8 · not approved'), 'draft marked not approved');
+    check(body.includes('2 drafts'), 'catalog counts 2 drafts');
+    check(outside.length === 0, `no request outside the site (${outside.length})`);
+    check(errors.length === 0, `no script errors ${errors.join(' ; ')}`);
+    const scroll = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+    check(scroll, 'no horizontal overflow');
+    await page.close();
+
+    // 2. GitHub mode with a mocked API: a rate-limited 403 keeps the connection and says when it resets.
+    const gh = await browser.newPage({ viewport });
+    await gh.route('https://api.github.com/**', route => route.fulfill({ status: 403, body: '{}',
+      headers: cors({ 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(Math.floor(Date.now() / 1000) + 600) }) }));
+    await gh.goto(`${BASE}/?repo=o/r`);
+    await gh.fill('#token', 'test-token');
+    await gh.click('#connect-button');
+    await gh.waitForTimeout(1200);
+    const status = await gh.textContent('#connection-status');
+    check(/rate limit reached until/.test(status), `rate limit reported: "${status}"`);
+    check(await gh.isHidden('#connect'), 'connect form stays hidden on a rate limit');
+    await gh.close();
+
+    // 3. GitHub mode, normal answers: status shows the last successful refresh.
+    const ok = await browser.newPage({ viewport });
+    await ok.route('https://api.github.com/**', route => {
+      const u = new URL(route.request().url());
+      const body = u.pathname.endsWith('/commits/main') ? 'abc1234' : u.pathname.endsWith('/pulls') ? '[]'
+        : u.pathname.endsWith('views/index.json') ? INDEX : '{}';
+      return route.fulfill({ status: 200, body, headers: cors({ 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '4999' }) });
+    });
+    await ok.goto(`${BASE}/?repo=o/r`);
+    await ok.fill('#token', 'test-token');
+    await ok.click('#connect-button');
+    await ok.waitForTimeout(1200);
+    check(/last successful refresh/.test(await ok.textContent('#connection-status')), 'last successful refresh shown');
+    check(/requests left this hour: 4999/.test(await ok.textContent('#version-info')), 'footer shows requests left');
+    await ok.close();
+  }
+  await browser.close();
+} finally {
+  server.kill();
+}
+console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
+process.exit(failures ? 1 : 0);

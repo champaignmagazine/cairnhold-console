@@ -3,5 +3,9 @@
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
-  "description": "Read-only live viewer for Cairnhold workspaces (code only, no data)"
+  "description": "Read-only live viewer for Cairnhold workspaces (code only, no data)",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "smoke": "node tests/smoke.mjs"
+  }
 }
