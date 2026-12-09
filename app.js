@@ -5,6 +5,7 @@ import {
   visitKey, visitPrefix, asOfDaysAgo, asOfFromInput, findByRef, linkFromState, recordRef, stateFromLink,
 } from './logic.js';
 import { demoSource } from './demo.js';
+import { parseSigninConfig, signinClient } from './signin.js';
 
 const $ = id => document.getElementById(id);
 const CONSOLE_VERSION = '0.1.0';
@@ -19,6 +20,10 @@ let selected = null;
 let pinned = false;
 // A shared link's view, applied once the workspace has loaded.
 let pendingLink = null;
+// "Sign in with GitHub": null unless the host serves signin.json (docs/design/sign-in.md).
+let signin = null;
+let signinAbort = null;
+let refreshTimer = null;
 // The reader's previous visit to this workspace, read once per connection: entries past it are marked new.
 let lastVisit = null;
 let showAllActivity = false;
@@ -195,9 +200,12 @@ function handleError(error, current) {
   }
   if (source.mode === 'github' && [401, 403, 404].includes(error.status)) {
     const full = `${source.owner}/${source.repo}`;
+    const signedIn = savedConnection().via === 'signin';
     disconnect();
     $('repo').value = full;
-    notice('connect-error', 'GitHub denied this request. Check the repository, token access, and rate limit.');
+    notice('connect-error', signedIn
+      ? 'GitHub refused the sign-in token: it may have expired, or the app may not be installed on this repository. Sign in again or paste a token.'
+      : 'GitHub denied this request. Check the repository, token access, and rate limit.');
     return;
   }
   $('retry').hidden = false;
@@ -206,6 +214,9 @@ function handleError(error, current) {
 }
 
 function disconnect() {
+  clearTimeout(refreshTimer);
+  refreshTimer = null;
+  signinAbort?.abort();
   ++generation;
   stop?.();
   stop = null;
@@ -432,14 +443,22 @@ async function start() {
     connect(demoSource());
     return;
   }
+  signin = await loadSignin();
+  $('signin-block').hidden = !signin;
   const saved = savedConnection();
   const requested = new URLSearchParams(location.search).get('repo');
   const full = requested ?? saved.repository ?? '';
   $('repo').value = full;
   const parts = repoParts(full);
   if (parts && full === saved.repository && typeof saved.token === 'string' && saved.token) {
-    connect(githubSource({ ...parts, token: saved.token }));
-    return;
+    // A signed-in token that has run out is refreshed first; if that fails the reader signs in again.
+    if (saved.via === 'signin' && saved.expiresAt && saved.expiresAt <= Date.now()) {
+      if (await refreshSignin(saved, parts, { reconnect: false })) return;
+    } else {
+      connect(githubSource({ ...parts, token: saved.token }));
+      scheduleRefresh(saved, parts);
+      return;
+    }
   }
   $('connect').hidden = false;
   setConnection('GitHub connection required');
@@ -455,7 +474,13 @@ function submitConnection() {
   }
   notice('connect-error', '');
   $('token').value = '';
-  saveConnection({ repository, token });
+  useConnection({ repository, token, via: 'token' }, parts);
+}
+
+// Saves the connection for this tab and opens the workspace.
+function useConnection(connection, parts) {
+  const { repository, token } = connection;
+  saveConnection(connection);
   // A new document keeps the data layer's in-memory caches scoped to one connection.
   const next = new URL(location.href);
   next.search = '';
@@ -464,7 +489,81 @@ function submitConnection() {
   // Reload only when the address changes: replacing an address that differs only after '#' would not reload,
   // so a shared link opened before signing in would never connect.
   if (savedConnection().repository === repository && next.href !== location.href) location.replace(next);
-  else connect(githubSource({ ...parts, token }));
+  else {
+    connect(githubSource({ ...parts, token }));
+    scheduleRefresh(connection, parts);
+  }
+}
+
+async function loadSignin() {
+  try {
+    const response = await fetch('./signin.json', { cache: 'no-store' });
+    return response.ok ? parseSigninConfig(await response.text(), location.href) : null;
+  } catch {
+    return null;
+  }
+}
+
+function showSigninProgress(started) {
+  $('signin-progress').hidden = !started;
+  $('signin-button').disabled = !!started;
+  if (!started) return;
+  $('signin-code').textContent = started.userCode;
+  $('signin-status').textContent = 'Waiting for you to approve on GitHub…';
+}
+
+async function startSignin() {
+  const repository = $('repo').value.trim();
+  const parts = repoParts(repository);
+  if (!parts) {
+    notice('connect-error', 'Enter the GitHub repository as owner/name first.');
+    return;
+  }
+  notice('connect-error', '');
+  signinAbort?.abort();
+  const abort = signinAbort = new AbortController();
+  const client = signinClient(signin);
+  try {
+    const started = await client.start();
+    showSigninProgress(started);
+    const tokens = await client.wait(started, { signal: abort.signal });
+    if (abort.signal.aborted) return;
+    showSigninProgress(null);
+    useConnection({ repository, ...tokens, via: 'signin' }, parts);
+  } catch (error) {
+    showSigninProgress(null);
+    if (error.code !== 'cancelled') notice('connect-error', `${error.message} You can also paste a token instead.`);
+  }
+}
+
+// Refreshes a signed-in token a few minutes before it runs out, without a secret (device-flow tokens allow this).
+function scheduleRefresh(connection, parts) {
+  clearTimeout(refreshTimer);
+  refreshTimer = null;
+  if (!signin || connection.via !== 'signin' || !connection.refreshToken || !connection.expiresAt) return;
+  const due = Math.max(0, connection.expiresAt - Date.now() - 5 * 60 * 1000);
+  refreshTimer = setTimeout(() => refreshSignin(savedConnection(), parts, { reconnect: true }), Math.min(due, 2 ** 31 - 1));
+}
+
+async function refreshSignin(connection, parts, { reconnect }) {
+  try {
+    const tokens = await signinClient(signin).refresh(connection.refreshToken);
+    const next = { ...connection, ...tokens };
+    saveConnection(next);
+    if (reconnect) writeLink(pinned ? findSelected() : null);
+    connect(githubSource({ ...parts, token: next.token }));
+    scheduleRefresh(next, parts);
+    return true;
+  } catch {
+    if (reconnect) notice('notice', 'Your GitHub sign-in could not be renewed. It stops working when it expires; sign in again or paste a token.');
+    else {
+      saveConnection(null);
+      $('connect').hidden = false;
+      setConnection('GitHub connection required');
+      notice('connect-error', 'Your GitHub sign-in has expired. Sign in again or paste a token.');
+    }
+    return false;
+  }
 }
 
 function labelChip(label) {
@@ -817,6 +916,16 @@ function render() {
 $('theme-toggle').addEventListener('click', switchTheme);
 showTheme();
 $('connect-button').addEventListener('click', submitConnection);
+$('signin-button').addEventListener('click', startSignin);
+$('signin-cancel').addEventListener('click', () => { signinAbort?.abort(); showSigninProgress(null); });
+$('signin-copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('signin-code').textContent);
+    $('signin-status').textContent = 'Code copied. Paste it on GitHub, then approve.';
+  } catch {
+    // Copy is a convenience; the code is on screen.
+  }
+});
 $('demo-button').addEventListener('click', () => location.assign('?demo'));
 for (const id of ['repo', 'token']) {
   $(id).addEventListener('keydown', event => {

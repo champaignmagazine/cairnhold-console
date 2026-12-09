@@ -88,7 +88,7 @@ npm install --no-save playwright && npx playwright install chromium
 npm run smoke                             # browser smoke test at desktop and phone widths, GitHub mocked
 ```
 
-The unit tests use the made-up demo workspace in `demo/` as their fixture. The smoke test serves the page with `tools/serve.py` and checks demo mode (no request leaves the site, drafts marked, no overflow), a rate-limited GitHub answer, and the "last successful refresh" status.
+The unit tests use the made-up demo workspace in `demo/` as their fixture. The smoke test serves the page with `tools/serve.py` and checks demo mode (no request leaves the site, drafts marked, no overflow), a rate-limited GitHub answer, the "last successful refresh" status, and, on a second server started with `--signin`, a full sign-in against a mocked relay.
 
 `data.js` itself is tested in the Cairnhold tool repository (`node --test tests/console/*.test.mjs`, with a mock GitHub). The tool's Python suite also checks that `data.js` reads files exactly as the engine does. For changes to the interface, also:
 
@@ -115,6 +115,6 @@ GitHub Pages serves the `main` branch root. A merged pull request goes live with
 2. After the pull request is merged and CI passes on `main`, tag the merge commit `vX.Y.Z` and publish a GitHub Release whose notes are the changelog entry.
 3. Tags are never moved or deleted. A fix is a new patch release.
 
-## OAuth sign-in (later)
+## Sign in with GitHub
 
-A "Sign in with GitHub" button would replace pasted tokens. GitHub's OAuth token exchange cannot be called from a browser, so it needs a small token-exchange service, for example a serverless function holding the app secret. That service would be the first piece of server code, so it needs its own design and security review before it is added.
+Built in phase 1 of issue #11 ([design](design/sign-in.md), [setup](SIGN-IN.md)): GitHub's device flow, with no secret anywhere. `signin.js` is the page's client (pure, tested with a fake relay in `tests/signin.test.mjs`); `tools/signin_relay.py` is the only server code, standard library only, tested in `tests/test_signin_relay.py` (`python3 -m unittest discover -s tests -p "test_*.py"`) against a fake GitHub. The smoke test runs a second `serve.py --signin` and signs in with a mocked relay. Any change to the relay needs a security review in the pull request: what it forwards, to where, and what it logs. Phase 2 (a hosted relay for the GitHub Pages copy) is not built.

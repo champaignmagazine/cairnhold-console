@@ -114,6 +114,8 @@ If the workspace belongs to an organization, an organization owner may need to a
 - **Use local mode** from a clone ([Option C](#option-c-local-only-for-one-person)), which needs no token in the browser.
 - **Use a classic token** with the `repo` scope. It works, but it can read *and write* every private repository the reader can reach, so the page would be holding far more power than it needs. If you choose this, give it a short expiry, use it only on a console copy you trust, and disconnect when done.
 
+**Sign in with GitHub instead of tokens.** A copy you host yourself (not GitHub Pages) can offer sign-in through a read-only GitHub App, which an organization owner registers and installs once. It is expected to work for outside collaborators too; [SIGN-IN.md](SIGN-IN.md) has the setup steps and a test to confirm it.
+
 ## 7. Updating
 
 - **Forked copy:** on your fork's page, choose **Sync fork → Update branch**. Pages redeploys by itself.

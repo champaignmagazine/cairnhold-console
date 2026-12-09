@@ -51,6 +51,14 @@
         <label>GitHub token<input id="token" type="password" autocomplete="off" spellcheck="false"></label>
         <button id="connect-button" class="primary-button" type="button">Connect</button>
       </div>
+      <div id="signin-block" class="signin-block" hidden>
+        <p>No token? <button id="signin-button" class="primary-button" type="button">Sign in with GitHub</button> Read-only access that expires after 8 hours. Enter the repository above first.</p>
+        <div id="signin-progress" class="signin-progress" hidden>
+          <p>Enter this code on GitHub: <strong id="signin-code" class="signin-code"></strong> <button id="signin-copy" class="control" type="button">Copy</button></p>
+          <p><a href="https://github.com/login/device" target="_blank" rel="noopener noreferrer">Open github.com/login/device</a> · <span id="signin-status" role="status"></span> <button id="signin-cancel" class="control" type="button">Cancel</button></p>
+          <p class="signin-note">Only enter a code that this page has just shown you.</p>
+        </div>
+      </div>
       <p class="demo-offer">No workspace or token yet? <button id="demo-button" class="control" type="button">Try the demo</button> It shows a made-up sample workspace and needs no token.</p>
       <p id="connect-error" class="notice" role="alert" hidden></p>
     </section>
