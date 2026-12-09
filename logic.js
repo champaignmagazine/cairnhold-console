@@ -91,6 +91,10 @@ export function overlappingDrafts(unit, pulls) {
   return [...new Set([...(unit.prs ?? []), ...derived])];
 }
 
+export function plural(count, one, many = `${one}s`) {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
 export function queueAge(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return '';
   const days = Math.floor(seconds / 86400);

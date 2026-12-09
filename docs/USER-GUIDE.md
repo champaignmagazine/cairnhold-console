@@ -40,6 +40,7 @@ The page checks GitHub about once a minute and refreshes by itself when anything
   - **View stages**, which lists every unit with its stage;
   - **Browse volume**, which filters the catalog to that volume.
 - **Recent activity: what changed since your last visit.** The newest entries in the workspace's log, newest first: what happened, when, who, and a link. Entries added since your last visit from this browser are marked **New** and edged in colour, and the line above the list counts them. On your first visit nothing is marked.
+  - **Waiting on the approver: N** jumps to the approval queue, so you can go from what changed to what needs a decision.
   - **Mark all as seen** clears the marks for now.
   - **Show all** lists every recent entry the workspace publishes (50 by default).
   - **Forget my visits** deletes what the page remembers about your visits and stops it remembering. **Remember my visits** turns it back on.

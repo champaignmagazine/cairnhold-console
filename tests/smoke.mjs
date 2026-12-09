@@ -43,6 +43,17 @@ try {
     await page.click('#mark-seen');
     check(/Nothing new/.test(await page.textContent('#activity-summary')), 'mark all as seen clears the marks');
     check(await page.evaluate(() => Object.keys(localStorage).length === 0), 'demo stores nothing in the browser');
+    const sidebar = await page.textContent('#source-info');
+    check(/This sample includes 2 simulated pull requests/.test(sidebar) && !/Local mode/.test(sidebar), `demo sidebar note: "${sidebar}"`);
+    check(await page.textContent('#jump-queue') === 'Waiting on the approver: 2', 'activity links to what waits on the approver');
+    await page.click('#jump-queue');
+    check(await page.evaluate(() => document.activeElement?.id === 'queue-heading' && document.getElementById('queue-section').open),
+      'the link opens the approval queue and moves focus there');
+    await page.click('#view-tabs [data-view="drafts"]');
+    await page.fill('#search', 'museum');
+    check(/· 1 draft$/.test(await page.textContent('#results-count')), `singular draft count: "${await page.textContent('#results-count')}"`);
+    await page.fill('#search', '');
+    await page.click('#view-tabs [data-view="all"]');
     check(outside.length === 0, `no request outside the site (${outside.length})`);
     check(errors.length === 0, `no script errors ${errors.join(' ; ')}`);
     const scroll = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);

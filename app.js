@@ -1,7 +1,7 @@
 import { allRecords, CONSOLE_DATA_VERSION, githubSource, linksOf, localSource, startLive } from './data.js';
 import {
   defaults, draftLabel, eventLabel, facets, filterOptions, filterRecords, latestSeq, overlappingDrafts,
-  pageSize, parseVisit, queueAge, recentSince, recordKey, recordUrl, repoParts, safeGitHubUrl, scopeRecords, stages,
+  pageSize, parseVisit, plural, queueAge, recentSince, recordKey, recordUrl, repoParts, safeGitHubUrl, scopeRecords, stages,
   visitKey, visitPrefix,
 } from './logic.js';
 import { demoSource } from './demo.js';
@@ -230,6 +230,9 @@ function renderActivity() {
     summary = newCount ? `${newCount} new ${newCount === 1 ? 'entry' : 'entries'} ${since}.` : `Nothing new ${since}.`;
   }
   $('activity-summary').textContent = summary;
+  const waiting = snapshot.queue?.waiting_on_approver?.length ?? 0;
+  $('jump-queue').hidden = !snapshot.queue;
+  $('jump-queue').textContent = `Waiting on the approver: ${waiting}`;
   const shown = showAllActivity ? entries : entries.slice(0, Math.max(activityShown, newCount));
   for (const entry of shown) {
     const row = el('li', entry.isNew ? 'is-new' : '');
@@ -540,7 +543,7 @@ function renderCatalog() {
   $('catalog-scope').textContent = group ? `Volume ${group.id}` : 'Workspace index';
   $('catalog-heading').textContent = group?.title || 'Catalog';
   const drafts = records.filter(record => record.draft).length;
-  $('results-count').textContent = `${records.length - drafts} on main · ${drafts} drafts`;
+  $('results-count').textContent = `${records.length - drafts} on main · ${plural(drafts, 'draft')}`;
   for (const tab of $('view-tabs').querySelectorAll('button')) {
     tab.setAttribute('aria-pressed', String(tab.dataset.view === state.view));
   }
@@ -650,6 +653,8 @@ function render() {
   $('source-info').replaceChildren(el('p', '', { local: 'Local clone', demo: 'Demo workspace (made-up data)' }[source.mode] ?? 'GitHub workspace'));
   if (source.mode === 'github') {
     $('source-info').append(link(`https://github.com/${source.owner}/${source.repo}`, `${source.owner}/${source.repo}`));
+  } else if (source.mode === 'demo') {
+    $('source-info').append(el('p', 'queue-time', `This sample includes ${plural(snapshot.pulls.length, 'simulated pull request')}.`));
   } else {
     $('source-info').append(el('p', 'queue-time', 'Local mode reads the checkout. Open PR drafts are available in GitHub mode.'));
   }
@@ -680,6 +685,12 @@ $('disconnect').addEventListener('click', () => {
   else location.reload();
 });
 $('retry').addEventListener('click', () => source && connect(source));
+// From "what changed" straight to what needs a decision: open the approval queue and move focus to it.
+$('jump-queue').addEventListener('click', () => {
+  $('queue-section').open = true;
+  $('queue-heading').scrollIntoView({ block: 'start' });
+  $('queue-heading').focus();
+});
 $('mark-seen').addEventListener('click', () => {
   const seq = latestSeq(snapshot?.index);
   if (seq == null) return;

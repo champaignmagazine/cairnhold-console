@@ -69,7 +69,10 @@
             <button id="forget-visits" type="button" class="control" hidden>Forget my visits</button>
           </div>
         </div>
-        <p id="activity-summary" class="activity-summary" aria-live="polite"></p>
+        <div class="activity-summary-row">
+          <p id="activity-summary" class="activity-summary" aria-live="polite"></p>
+          <button id="jump-queue" type="button" class="browse-button" hidden></button>
+        </div>
         <ol id="activity" class="activity-list"></ol>
         <button id="activity-more" type="button" class="browse-button" hidden></button>
       </section>
@@ -77,8 +80,8 @@
         <aside class="volumes" aria-labelledby="volume-heading">
           <div class="rail-heading"><h2 id="volume-heading">Volumes</h2></div>
           <nav id="volume-nav" class="volume-nav" aria-label="Volumes"></nav>
-          <details class="rail-section" open>
-            <summary>Approval queue</summary>
+          <details id="queue-section" class="rail-section" open>
+            <summary id="queue-heading" tabindex="-1">Approval queue</summary>
             <div id="queue"></div>
           </details>
           <details class="rail-section">
