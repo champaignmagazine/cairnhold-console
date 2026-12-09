@@ -1,4 +1,4 @@
-// Cairnhold Console data layer (v0.8.0). No dependencies; runs in a browser or in Node 18+.
+// Cairnhold Console data layer (v0.8.2; CONSOLE_DATA_VERSION below is authoritative). No dependencies; runs in a browser or in Node 18+.
 //
 // The console holds no project data. It reads the workspace repository with the reader's own access:
 //   - github mode: the GitHub REST API with the reader's token (read-only scopes are enough);
@@ -10,7 +10,8 @@
 //
 // Design: annals-2026 ANNALS-CLAUDE-20261207-001 v0.3, ruled DEC-2026-036 there.
 
-export const CONSOLE_DATA_VERSION = "0.8.1";
+export const CONSOLE_DATA_VERSION = "0.8.2";
+const MAX_PULL_PAGES = 10;   // read at most 1000 open pull requests; beyond that, coverage is reported as partial
 const API = "https://api.github.com";
 const VIEWS = ["index", "queue", "integrity"];
 
@@ -20,6 +21,7 @@ const VIEWS = ["index", "queue", "integrity"];
 export function githubSource({ owner, repo, token, ref = "main", fetch: f = globalThis.fetch, api = API }) {
   if (!owner || !repo) throw new Error("owner and repo are required");
   const etags = new Map();   // url -> {etag, body}
+  const rate = { limit: null, remaining: null, reset: null };   // from GitHub's X-RateLimit-* headers, last response
   async function call(path, accept = "application/vnd.github+json", { conditional = false } = {}) {
     const url = api + path;
     // Only headers GitHub's documented CORS preflight allows (Authorization, If-None-Match; Accept is
@@ -30,6 +32,18 @@ export function githubSource({ owner, repo, token, ref = "main", fetch: f = glob
     const cached = conditional ? etags.get(url + "|" + accept) : null;
     if (cached) headers["If-None-Match"] = cached.etag;
     const res = await f(url, { headers, cache: "no-store" });
+    const hdr = k => (res.headers && res.headers.get(k)) ?? null;
+    if (hdr("X-RateLimit-Remaining") != null) {
+      rate.limit = Number(hdr("X-RateLimit-Limit"));
+      rate.remaining = Number(hdr("X-RateLimit-Remaining"));
+      rate.reset = hdr("X-RateLimit-Reset") ? new Date(Number(hdr("X-RateLimit-Reset")) * 1000).toISOString() : null;
+    }
+    // A rate limit is a 403 or 429 with no requests left, or with Retry-After. It is not a refused sign-in.
+    if ((res.status === 403 || res.status === 429) && (hdr("X-RateLimit-Remaining") === "0" || hdr("Retry-After") != null)) {
+      const after = hdr("Retry-After");
+      const resetAt = after != null ? new Date(Date.now() + Number(after) * 1000).toISOString() : rate.reset;
+      throw Object.assign(new Error("GitHub rate limit reached"), { status: 429, rateLimited: true, resetAt });
+    }
     if (res.status === 304 && cached) return { body: cached.body, changed: false };
     if (res.status === 401 || res.status === 403 || res.status === 404) {
       const e = new Error(res.status === 404 ? "not found, or no access with this sign-in" : "not allowed with this sign-in");
@@ -44,7 +58,7 @@ export function githubSource({ owner, repo, token, ref = "main", fetch: f = glob
   }
   const enc = p => p.split("/").map(encodeURIComponent).join("/");
   return {
-    mode: "github", owner, repo, ref,
+    mode: "github", owner, repo, ref, rate,
     async head() {
       const { body, changed } = await call(`/repos/${owner}/${repo}/commits/${encodeURIComponent(ref)}`,
         "application/vnd.github.sha", { conditional: true });
@@ -65,9 +79,18 @@ export function githubSource({ owner, repo, token, ref = "main", fetch: f = glob
       }
     },
     async pulls() {
-      const { body, changed } = await call(`/repos/${owner}/${repo}/pulls?state=open&per_page=100`, undefined, { conditional: true });
-      return { pulls: body.map(p => ({ number: p.number, title: p.title, url: p.html_url, author: p.user && p.user.login,
-        draft: !!p.draft, head: p.head.sha, updated: p.updated_at })), changed };
+      // Page through every open pull request (GitHub returns at most 100 per page), up to MAX_PULL_PAGES.
+      const all = [];
+      let changed = false, truncated = false;
+      for (let page = 1; ; page++) {
+        const r = await call(`/repos/${owner}/${repo}/pulls?state=open&per_page=100&page=${page}`, undefined, { conditional: true });
+        changed = changed || r.changed;
+        all.push(...r.body);
+        if (r.body.length < 100) break;
+        if (page >= MAX_PULL_PAGES) { truncated = true; break; }
+      }
+      return { pulls: all.map(p => ({ number: p.number, title: p.title, url: p.html_url, author: p.user && p.user.login,
+        draft: !!p.draft, head: p.head.sha, updated: p.updated_at })), changed, truncated };
     },
     async pullFiles(number) {
       const out = [];
@@ -98,7 +121,7 @@ export function localSource({ base = "", fetch: f = globalThis.fetch } = {}) {
       const res = await f(`${base}/repo/${path.split("/").map(encodeURIComponent).join("/")}`, { cache: "no-store" });
       return res.ok ? res.text() : null;
     },
-    async pulls() { return { pulls: [], changed: false }; },
+    async pulls() { return { pulls: [], changed: false, truncated: false }; },
     async pullFiles() { return []; },
   };
 }
@@ -343,10 +366,10 @@ export async function loadSnapshot(source, { at = null, sha = null } = {}) {
     try { views[v] = JSON.parse(text); } catch { views[v] = null; problems.push(`views/${v}.json is not valid JSON`); }
   }
   const index = views.index;
-  let drafts = [], pulls = [];
-  if (!at && index) ({ drafts, pulls } = await draftOverlay(source, index, sha, problems));
+  let drafts = [], pulls = [], pullsTruncated = false;
+  if (!at && index) ({ drafts, pulls, truncated: pullsTruncated } = await draftOverlay(source, index, sha, problems));
   return {
-    mode: source.mode, sha, at: when, index, queue: views.queue, integrity: views.integrity, drafts, pulls,
+    mode: source.mode, sha, at: when, index, queue: views.queue, integrity: views.integrity, drafts, pulls, pullsTruncated,
     progress: index ? progressWithReview(index.progress || [], pulls) : [],
     builtFrom: index ? index.commit : null, problems,
   };
@@ -361,7 +384,8 @@ async function fileAt(source, path, sha) {
 const pullFileCache = new Map();   // `${number}@${head}` -> files
 
 export async function draftOverlay(source, index, mainSha, problems = []) {
-  const { pulls } = await source.pulls();
+  const { pulls, truncated = false } = await source.pulls();
+  if (truncated) problems.push(`Only the first ${pulls.length} open pull requests were read: drafts from the others are not shown, so draft coverage is partial.`);
   const cols = (index.collections || []).filter(c => c.files && c.files.length);
   const mainIds = new Map((index.records || []).map(r => [r.collection + "\u0000" + r.id, r]));
   const drafts = [];
@@ -388,7 +412,7 @@ export async function draftOverlay(source, index, mainSha, problems = []) {
       }
     }
   }
-  return { drafts, pulls };
+  return { drafts, pulls, truncated };
 }
 
 export function progressWithReview(groups, pulls) {
@@ -430,18 +454,22 @@ export function search(records, q) {
 
 /** Poll for changes. Calls onUpdate(snapshot) at start and whenever main's head or the open PRs change. */
 export function startLive(source, onUpdate, { intervalMs = 60000, onError = () => {} } = {}) {
-  let stopped = false, timer = null, lastSha = null, first = true;
+  // lastSha and loadedAt change only after a snapshot has loaded. A failed load leaves `loaded` false, so the
+  // next check loads again even if GitHub then answers "not modified" for the commit and the pull requests.
+  let stopped = false, timer = null, lastSha = null, loaded = false, loadedAt = null;
   async function tick() {
     if (stopped) return;
     try {
       const { sha } = await source.head();
       const { changed: prsChanged } = await source.pulls();
-      if (first || sha !== lastSha || prsChanged) {
-        first = false;
-        lastSha = sha;
-        onUpdate(await loadSnapshot(source, { sha }), { checkedAt: new Date().toISOString() });
-      } else onUpdate(null, { checkedAt: new Date().toISOString() });
-    } catch (e) { onError(e); }
+      const checkedAt = new Date().toISOString();
+      if (!loaded || sha !== lastSha || prsChanged) {
+        loaded = false;
+        const snap = await loadSnapshot(source, { sha });
+        lastSha = sha; loaded = true; loadedAt = checkedAt;
+        onUpdate(snap, { checkedAt, loadedAt });
+      } else onUpdate(null, { checkedAt, loadedAt });
+    } catch (e) { e.loadedAt = loadedAt; onError(e); }
     if (!stopped) timer = setTimeout(tick, intervalMs);
   }
   tick();

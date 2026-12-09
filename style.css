@@ -251,3 +251,4 @@ select { appearance: none; padding: 5px 25px 5px 9px; width: 100%; min-width: 0;
   .connection-state .private-label { font-size: .75rem; text-align: right; }
   .connection-state .control { min-height: 25px; padding: 2px 5px; }
 }
+.site-footer { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; padding: 16px 24px; font-size: 0.85rem; color: var(--muted, #555); }

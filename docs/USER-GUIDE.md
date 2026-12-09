@@ -19,7 +19,9 @@ You need a **fine-grained personal access token** that can read the one workspac
 
 **Organization approval.** Many organizations require an owner to approve each fine-grained token, and GitHub's default is to require it. If your token shows as *pending*, ask an organization owner to approve it. They find it under the organization's **Settings → Personal access tokens → Pending requests**. Until it is approved, the console cannot read the repository.
 
-Do not use a classic token. Classic tokens cannot be limited to reading a single repository.
+Do not use a classic token if you can avoid it. Classic tokens cannot be limited to reading a single repository. One exception: if you are an *outside collaborator* on an organization's repository (invited, but not a member of the organization), GitHub does not yet let fine-grained tokens reach it. See [Outside collaborators](DEPLOY.md#6-reader-tokens-and-organization-approval) for your choices.
+
+**Which page you paste it into matters.** The token goes to the JavaScript that the page's host serves. Paste it only into a console copy you trust, such as the one linked here or one your own team deployed.
 
 ## 2. Sign in
 

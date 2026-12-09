@@ -22,12 +22,13 @@ The console was built so that putting it on the open web exposes nothing. In par
 - **Least-privilege tokens.** The guides ask for a fine-grained token with read-only access to one repository and an expiry date. In an organization, an owner can require approval of each token.
 - **The token stays in the tab.** It is kept in that tab's session storage, sent only to `api.github.com`, and cleared by **Disconnect** or by closing the tab. No cookies, no analytics, no third-party scripts, fonts or images.
 - **Strict Content Security Policy.** The page may run only its own scripts and connect only to itself and `api.github.com`.
+- **No framing.** The page refuses to run inside another page, so a hostile site cannot frame it to collect a token.
 - **Content shown as text.** Titles and fields from the repository are displayed as text, never run as markup.
 - **Drafts are never passed off as approved.** Material from open pull requests is always marked as a draft and never counted as approved progress.
 - **Integrity in view.** The page shows the workspace's own integrity check of its record log.
 - **Private reporting.** Security problems are reported privately, as [SECURITY.md](SECURITY.md) explains, not in public issues.
 
-**Limits.** These measures protect the token and the data on their way from GitHub to the page. They cannot protect a browser that is already compromised, for example by a malicious extension, and anyone holding a token can read whatever that token allows. Use only a copy of the console you trust, such as this one or your own deployment of it.
+**Limits.** These measures protect the token and the data on their way from GitHub to the page. They cannot protect a browser that is already compromised, for example by a malicious extension, and anyone holding a token can read whatever that token allows. **You trust the host's JavaScript.** Your token is handed to whatever code the page's host serves, so a host that altered `app.js` or `data.js` could misuse it. Use only a copy you trust, such as this one or your own deployment of it, and give it only a read-only token.
 
 ## For users
 

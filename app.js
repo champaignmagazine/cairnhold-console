@@ -1,10 +1,11 @@
-import { allRecords, githubSource, linksOf, localSource, startLive } from './data.js';
+import { allRecords, CONSOLE_DATA_VERSION, githubSource, linksOf, localSource, startLive } from './data.js';
 import {
   defaults, draftLabel, facets, filterOptions, filterRecords, overlappingDrafts,
   pageSize, queueAge, recordKey, recordUrl, repoParts, safeGitHubUrl, scopeRecords, stages,
 } from './logic.js';
 
 const $ = id => document.getElementById(id);
+const CONSOLE_VERSION = '0.1.0';
 const storageKey = 'cairnhold.explorer.connection';
 let source = null;
 let snapshot = null;
@@ -91,7 +92,8 @@ function connect(nextSource) {
   $('retry').hidden = true;
   notice('notice', '');
   setConnection('Connecting');
-  stop = startLive(source, (update, { checkedAt }) => {
+  const clock = iso => new Date(iso).toLocaleTimeString();
+  stop = startLive(source, (update, { checkedAt, loadedAt }) => {
     if (current !== generation) return;
     if (update) {
       snapshot = update;
@@ -99,10 +101,19 @@ function connect(nextSource) {
     }
     if (!update && !$('retry').hidden) showSnapshotProblems();
     $('retry').hidden = true;
-    setConnection(`${source.mode === 'local' ? 'Local clone' : 'GitHub'} · checked ${new Date(checkedAt).toLocaleTimeString()}`);
+    setConnection(`${source.mode === 'local' ? 'Local clone' : 'GitHub'} · checked ${clock(checkedAt)} · last successful refresh ${clock(loadedAt)}`);
+    showFooter();
   }, {
     onError(error) {
       if (current !== generation) return;
+      showFooter();
+      if (error.rateLimited) {
+        // Not a refused sign-in: keep the token and the data shown, and let the next check try again.
+        const until = error.resetAt ? ` until ${clock(error.resetAt)}` : '';
+        setConnection(`GitHub rate limit reached${until} · last successful refresh ${error.loadedAt ? clock(error.loadedAt) : 'none yet'}`);
+        notice('notice', `GitHub's request limit for this token is used up${until}. The page keeps the last data and refreshes by itself after that.`);
+        return;
+      }
       if (source.mode === 'github' && [401, 403, 404].includes(error.status)) {
         const full = `${source.owner}/${source.repo}`;
         disconnect();
@@ -111,7 +122,7 @@ function connect(nextSource) {
         return;
       }
       $('retry').hidden = false;
-      setConnection('Refresh failed');
+      setConnection(`Refresh failed · last successful refresh ${error.loadedAt ? clock(error.loadedAt) : 'none yet'}`);
       notice('notice', snapshot ? 'The last successful read is displayed. Retry to refresh it.' : 'Could not load the workspace. Retry to connect.');
     },
   });
@@ -131,7 +142,23 @@ function disconnect() {
   setConnection('Disconnected');
 }
 
+function showFooter() {
+  const parts = [`Cairnhold Console ${CONSOLE_VERSION}`, `data layer ${CONSOLE_DATA_VERSION}`];
+  const rate = source?.rate;
+  if (rate && rate.remaining != null) parts.push(`GitHub requests left this hour: ${rate.remaining} of ${rate.limit}`);
+  $('version-info').textContent = parts.join(' · ');
+}
+
 async function start() {
+  showFooter();
+  // Refuse to run inside a frame. GitHub Pages cannot send frame-ancestors or X-Frame-Options, so a hostile
+  // page could frame this one and trick a reader into pasting a token. Nothing is connected or shown.
+  if (window.top !== window.self) {
+    $('connect').hidden = true;
+    notice('notice', 'This console will not run inside another page. Open it directly in its own tab.');
+    setConnection('Not connected: page is framed');
+    return;
+  }
   try {
     const response = await fetch('/local.json', { cache: 'no-store' });
     if (response.ok && (await response.json()).mode === 'local') {

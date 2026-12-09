@@ -61,12 +61,10 @@ Open `http://127.0.0.1:8737/` (plain `http`). Stop it with Ctrl+C. To refresh th
 **Readiness check** (from a clone of this console repository, `gh repo clone champaignmagazine/cairnhold-console`):
 
 ```sh
-read -rs "GITHUB_TOKEN?Read-only token: " && export GITHUB_TOKEN   # zsh; hides what you type
 node tools/check-workspace.mjs OWNER/WORKSPACE
-unset GITHUB_TOKEN
 ```
 
-If you are already signed in with `gh`, `GITHUB_TOKEN=$(gh auth token) node tools/check-workspace.mjs OWNER/WORKSPACE` also works. That token can do more than read, but the script only reads.
+It asks for the token and does not show what you type. Never write `GITHUB_TOKEN=<token> node ...` on one line: the shell saves that line in its history. To run it from a script, set `GITHUB_TOKEN` from a credential manager; see the [Deployment guide](../DEPLOY.md#8-utilities).
 
 **Local preview server** (from the console repository):
 
