@@ -6,8 +6,8 @@ import { readFile } from 'node:fs/promises';
 import { allRecords, loadSnapshot, startLive } from '../data.js';
 import { demoSource } from '../demo.js';
 import {
-  draftLabel, eventLabel, plural, filterRecords, defaults, latestSeq, parseVisit, queueAge, recentSince, recordUrl, repoParts,
-  safeGitHubUrl, scopeRecords, visitKey, findByRef, linkFromState, recordRef, stateFromLink,
+  draftLabel, eventLabel, nextTheme, plural, filterRecords, defaults, latestSeq, parseVisit, queueAge, recentSince, recordUrl, repoParts,
+  safeGitHubUrl, scopeRecords, visitKey, asOfDaysAgo, asOfFromInput, asOfTime, findByRef, linkFromState, recordRef, stateFromLink,
 } from '../logic.js';
 
 // A fetch that reads the demo files from disk, so demoSource runs as it does in the browser.
@@ -140,4 +140,48 @@ test('shareable links: a record reference finds only the matching main record or
   assert.equal(findByRef(records, { ...recordRef(draft), pr: 9999 }), null);
   assert.equal(findByRef(records, { collection: '', id: 'NOPE', pr: null }), null);
   assert.equal(recordRef({}), null);
+});
+
+test('view as of: only past UTC times are accepted, and links carry them', () => {
+  const now = Date.parse('2026-12-09T12:00:00Z');
+  assert.equal(asOfTime('2026-12-01T06:05Z', now), '2026-12-01T06:05:00.000Z');
+  for (const bad of ['2026-12-10T00:00:00Z', '2026-12-01', '2026-12-01T06:05', '1999-12-31T00:00:00Z', 'yesterday', '', null])
+    assert.equal(asOfTime(bad, now), '', String(bad));
+  assert.equal(asOfDaysAgo(7, now), '2026-12-02T12:00:00.000Z');
+  assert.equal(asOfFromInput('not a time', now), '');
+  assert.ok(asOfFromInput('2026-12-01T09:30', now).startsWith('2026-12-01T'));
+  assert.equal(stateFromLink(`#${linkFromState({ ...defaults, asOf: '2026-12-01T06:05:00.000Z' }, null)}`).state.asOf, '2026-12-01T06:05:00.000Z');
+  assert.equal(stateFromLink('#asof=2999-01-01T00:00:00Z').state.asOf, '');
+});
+
+test('theme button cycles system, dark, light', () => {
+  assert.equal(nextTheme(''), 'dark');
+  assert.equal(nextTheme('dark'), 'light');
+  assert.equal(nextTheme('light'), '');
+  assert.equal(nextTheme('neon'), 'dark');
+});
+
+test('text colours keep WCAG AA contrast (4.5:1) in both themes', async () => {
+  const css = await readFile(new URL('style.css', root), 'utf8');
+  const block = selector => {
+    const start = css.indexOf(selector);
+    return Object.fromEntries([...css.slice(start, css.indexOf('}', start)).matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/gi)].map(m => [m[1], m[2]]));
+  };
+  const light = block(':root {');
+  const dark = { ...light, ...block(':root[data-theme="dark"] {') };
+  const lum = hex => {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const pairs = [['ink', 'paper'], ['ink', 'panel'], ['muted', 'paper'], ['muted', 'panel'], ['green', 'panel'], ['rust', 'paper'],
+    ['draft-ink', 'draft-bg'], ['ok-ink', 'ok-bg'], ['bad-ink', 'bad-bg'], ['status-ink', 'tint'], ['ink', 'notice-bg'], ['ink', 'field']];
+  for (const [name, theme] of [['light', light], ['dark', dark]]) {
+    for (const [fg, bg] of pairs) {
+      assert.ok(theme[fg] && theme[bg], `${name}: --${fg} and --${bg} defined`);
+      const r = ratio(theme[fg], theme[bg]);
+      assert.ok(r >= 4.5, `${name}: --${fg} on --${bg} is ${r.toFixed(2)}:1`);
+    }
+  }
 });

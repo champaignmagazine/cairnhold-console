@@ -4,10 +4,13 @@ Each release names the data layer it ships (`data.js`, a byte-identical copy of 
 
 ## Unreleased
 
+- **Dark mode** (issue #12). Follows the system's light or dark setting; the **Theme** button switches between system, dark and light and remembers the choice (only the word `light` or `dark` is stored). A small `theme.js` applies it before the page is drawn. Colours moved into theme variables; a unit test checks text contrast (WCAG AA, 4.5:1) for both themes.
 - From GPT's review of 0.1.0: **Waiting on the approver: N** beside the activity summary jumps to the approval queue; the demo's sidebar says it includes simulated pull requests instead of showing the local-mode note; result counts say "1 draft", not "1 drafts".
 - **Recent activity: what changed since your last visit** (issue #8). The newest log entries with time, type, author and link; entries past your last visit from this browser are marked **New**. **Mark all as seen**, **Show all**, and **Forget my visits**, which deletes the stored visits and stops storing them. The browser keeps only a log position and a time per workspace, in local storage; the demo stores nothing.
 - **Members** in the side rail: type, tier, GitHub account and scopes.
 - **Shareable links** (issue #10). The address's `#` part follows the view (volume, tab, search, filters, sort, page, picked record), and **Copy link** copies it. Opening a link restores the view after connecting; a linked record that is gone (for example a merged or closed draft) is reported. Unknown or malformed link values are ignored. Links never carry the token.
+- **View as of** (issue #9, GitHub mode). Pick a date and time, or **24 hours ago** / **1 week ago**, to see the workspace as it stood at the last change on main before then: approved work only, no drafts, no live updates, under a banner naming the commit, with **Back to the live view**. The time is part of a shareable link. A historical view never moves the last-visit mark.
+- Fix: opening a shared link and then signing in now connects. Before, the page tried to reload an address that differed only after `#`, which browsers don't reload, so nothing happened.
 - **Logo.** The glasses mark (two "C" lenses, bridge and temple arms) replaces the "C" monogram in the top bar and follows the light or dark theme; new favicon and home-screen icon. Files in `assets/logo/`.
 
 ## 0.1.0 (2026-12-09)
