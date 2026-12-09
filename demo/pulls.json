@@ -1,0 +1,44 @@
+[
+ {
+  "number": 7,
+  "title": "Record DEC-2026-003: monthly cut-off time [Sample]",
+  "html_url": "https://example.invalid/demo/pull/7",
+  "user": {
+   "login": "demo-cedar"
+  },
+  "draft": false,
+  "head": {
+   "sha": "demo-pr-7"
+  },
+  "updated_at": "2026-11-30T15:00:00Z",
+  "files": [
+   {
+    "filename": "records/decisions/DEC-2026-003.md",
+    "status": "added"
+   }
+  ]
+ },
+ {
+  "number": 8,
+  "title": "Volume I, Chapter 2 and a new entry [Sample]",
+  "html_url": "https://example.invalid/demo/pull/8",
+  "user": {
+   "login": "demo-atlas"
+  },
+  "draft": false,
+  "head": {
+   "sha": "demo-pr-8"
+  },
+  "updated_at": "2026-12-01T10:00:00Z",
+  "files": [
+   {
+    "filename": "volumes/v1/chapters/ch02.md",
+    "status": "added"
+   },
+   {
+    "filename": "volumes/v2/register.md",
+    "status": "modified"
+   }
+  ]
+ }
+]

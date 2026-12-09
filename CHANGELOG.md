@@ -9,6 +9,7 @@ First versioned release of the hosted console.
 - Data layer 0.8.2 (Cairnhold tool PR 17): a failed read is retried even when GitHub then answers "not modified"; open pull requests are read past 100 (up to 1000, with a "partial" notice beyond); a rate limit is no longer treated as a refused token.
 - The status line shows the last successful refresh. A rate limit keeps the token and the data, and says when GitHub resets it.
 - The page refuses to run inside a frame (GitHub Pages cannot send `frame-ancestors`).
+- **Demo mode:** "Try the demo" on the connect form, or `?demo` in the address, shows a made-up sample workspace with no token. Its data (`demo/`) was built by the Cairnhold engine from a sample workspace and is read through the same data layer. README screenshot and a version compatibility table.
 - Footer shows the console and data-layer versions and GitHub requests left this hour.
 - Token help: link from the connect form, outside-collaborator limitation, hidden prompt in `tools/check-workspace.mjs`, note that readers trust the host's JavaScript.
 

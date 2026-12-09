@@ -1,0 +1,28 @@
+{
+ "schema": 1,
+ "built_at_seq": 15,
+ "as_of": "2026-12-01T12:00:00Z",
+ "commit": "d53dbf1a00c888801cfb742517d57472036ea243",
+ "log_head": "19019cadd2399e13cf93f0c26bbd0358e9e21a44dc14027e3381ddb42b83ea26",
+ "tool_version": null,
+ "workspace": "demo-almanac",
+ "view": "integrity",
+ "chain": {
+  "ok": true,
+  "records": 15,
+  "findings": []
+ },
+ "audit": {
+  "ran": true,
+  "ok": true,
+  "findings": [],
+  "paths": [
+   "log/"
+  ],
+  "resolved": 0
+ },
+ "automation": {
+  "paused": false,
+  "reason": null
+ }
+}
