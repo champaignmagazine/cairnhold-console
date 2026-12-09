@@ -98,3 +98,41 @@ export function queueAge(seconds) {
   const minutes = Math.floor(seconds % 3600 / 60);
   return days ? `${days} d ${hours} h` : hours ? `${hours} h ${minutes} min` : `${minutes} min`;
 }
+
+// "What changed since your last visit". The browser keeps, per workspace, only the log position (seq) and time
+// of the reader's last visit: no token, no record content. Demo mode never stores anything.
+export const visitPrefix = 'cairnhold.console.lastVisit.';
+
+export function visitKey(source) {
+  if (source?.mode === 'github') return `${visitPrefix}github:${`${source.owner}/${source.repo}`.toLowerCase()}`;
+  if (source?.mode === 'local') return `${visitPrefix}local`;
+  return null;
+}
+
+export function parseVisit(text) {
+  try {
+    const visit = JSON.parse(text);
+    return Number.isSafeInteger(visit?.seq) && visit.seq >= 0
+      && (visit.at == null || (typeof visit.at === 'string' && !Number.isNaN(Date.parse(visit.at))))
+      ? { seq: visit.seq, at: visit.at ?? null } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function latestSeq(index) {
+  const seqs = [index?.built_at_seq, ...(index?.recent ?? []).map(entry => entry?.seq)].filter(Number.isSafeInteger);
+  return seqs.length ? Math.max(...seqs) : null;
+}
+
+// Marks each recent entry as new when it is past the last visit. With no last visit, nothing is marked.
+export function recentSince(recent, lastVisit) {
+  const entries = (Array.isArray(recent) ? recent : []).filter(entry => Number.isSafeInteger(entry?.seq));
+  const marked = entries.map(entry => ({ ...entry, isNew: lastVisit != null && entry.seq > lastVisit.seq }));
+  return { entries: marked, newCount: marked.filter(entry => entry.isNew).length };
+}
+
+export function eventLabel(type) {
+  const text = String(type ?? '').replace(/[._]+/g, ' ').trim();
+  return text ? text[0].toUpperCase() + text.slice(1) : 'Event';
+}

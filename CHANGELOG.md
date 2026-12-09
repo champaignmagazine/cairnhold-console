@@ -2,6 +2,11 @@
 
 Each release names the data layer it ships (`data.js`, a byte-identical copy of `console/data.js` from the Cairnhold tool) and the Cairnhold workspace versions it works with.
 
+## Unreleased
+
+- **Recent activity: what changed since your last visit** (issue #8). The newest log entries with time, type, author and link; entries past your last visit from this browser are marked **New**. **Mark all as seen**, **Show all**, and **Forget my visits**, which deletes the stored visits and stops storing them. The browser keeps only a log position and a time per workspace, in local storage; the demo stores nothing.
+- **Members** in the side rail: type, tier, GitHub account and scopes.
+
 ## 0.1.0 (2026-12-09)
 
 First versioned release of the hosted console.

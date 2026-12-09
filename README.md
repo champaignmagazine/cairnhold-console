@@ -29,7 +29,7 @@ The readiness check (`node tools/check-workspace.mjs OWNER/WORKSPACE`) tells you
 The console was built so that putting it on the open web exposes nothing. In particular:
 
 - **Read-only.** The page only reads from GitHub. It has no button, form or request that changes a repository, even with a token that could.
-- **No server, no stored data.** There is no backend. The page is static files, and no workspace data is copied into it or saved anywhere by it.
+- **No server, no stored data.** There is no backend. The page is static files, and no workspace data is copied into it or saved anywhere by it. The one thing it remembers, so it can mark what is new since your last visit, is a log position and a time for each workspace you open, kept in your browser's local storage. **Forget my visits** deletes them and turns this off.
 - **Code-only repository.** This public repository holds the page's code and docs, never project data.
 - **Data goes straight from GitHub to you.** Your browser fetches the workspace from `https://api.github.com` with your own token. The host that serves the page never sees the token or the data.
 - **You see only what you can already see.** The page shows nothing your token cannot read on GitHub.
