@@ -39,6 +39,11 @@ The page checks GitHub about once a minute and refreshes by itself when anything
   - how many of its chapters or units are *Approved*, *In review (draft)*, *Drafting* or *Planned*, as a bar and in words;
   - **View stages**, which lists every unit with its stage;
   - **Browse volume**, which filters the catalog to that volume.
+- **Recent activity: what changed since your last visit.** The newest entries in the workspace's log, newest first: what happened, when, who, and a link. Entries added since your last visit from this browser are marked **New** and edged in colour, and the line above the list counts them. On your first visit nothing is marked.
+  - **Mark all as seen** clears the marks for now.
+  - **Show all** lists every recent entry the workspace publishes (50 by default).
+  - **Forget my visits** deletes what the page remembers about your visits and stops it remembering. **Remember my visits** turns it back on.
+- **Members** (in the side rail). Who is on the workspace: type, tier, GitHub account and the folders each may write to.
 - **Approval queue.** Pull requests waiting on the approver, open questions, and work returned to its author, each with its age. Ages are measured to the newest entry in the workspace's log, not to your clock.
 - **Workspace integrity.** Whether the hash-chained log verifies, whether the history audit passed, and whether automation is running or paused. Anything other than all three passing deserves a look.
 - **Catalog.** Every record the workspace declares: decisions, forecasts, sources, claims, events, reports and so on.
@@ -58,6 +63,7 @@ Where a workspace defines colours for its category labels, each label shows its 
 ## 4. Privacy
 
 - The page stores no workspace data. It holds what it reads in memory only, for as long as the tab is open.
+- To mark what is new since your last visit, the page keeps in your browser's local storage, for each workspace you open, only how far into the log you had seen and when (for example `{"seq": 816, "at": "2026-12-09T01:00:00Z"}`), under a key naming the repository. No token, titles or other content. It stays until you press **Forget my visits** or clear the site's data. The demo stores nothing.
 - The token is kept in the tab's session storage and sent only to `https://api.github.com`. The page's Content Security Policy blocks connections to any other site.
 - The page uses no analytics, cookies, fonts or scripts from other sites.
 - The page's files are served by GitHub Pages. Pages sees that someone loaded the page, but never the token or the data.

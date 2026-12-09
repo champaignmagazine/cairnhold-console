@@ -5,7 +5,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { allRecords, loadSnapshot, startLive } from '../data.js';
 import { demoSource } from '../demo.js';
-import { draftLabel, filterRecords, defaults, queueAge, recordUrl, repoParts, safeGitHubUrl, scopeRecords } from '../logic.js';
+import {
+  draftLabel, eventLabel, filterRecords, defaults, latestSeq, parseVisit, queueAge, recentSince, recordUrl, repoParts,
+  safeGitHubUrl, scopeRecords, visitKey,
+} from '../logic.js';
 
 // A fetch that reads the demo files from disk, so demoSource runs as it does in the browser.
 const root = new URL('../', import.meta.url);
@@ -76,4 +79,30 @@ test('live refresh recovers after a failed read (fixture: one failed load, then 
   assert.equal(errors.length, 1);
   assert.ok(updates[0].loaded, 'the next check loads although nothing changed');
   assert.ok(updates[0].loadedAt);
+});
+
+test('last visit: stored per workspace, only a position and a time', () => {
+  assert.equal(visitKey({ mode: 'github', owner: 'Champaign', repo: 'Annals' }), 'cairnhold.console.lastVisit.github:champaign/annals');
+  assert.equal(visitKey({ mode: 'local' }), 'cairnhold.console.lastVisit.local');
+  assert.equal(visitKey({ mode: 'demo' }), null);
+  assert.deepEqual(parseVisit('{"seq":12,"at":"2026-12-08T10:00:00Z"}'), { seq: 12, at: '2026-12-08T10:00:00Z' });
+  for (const bad of [null, '', 'x', '{"seq":-1}', '{"seq":1.5}', '{"seq":"3"}', '{"seq":3,"at":"never"}']) assert.equal(parseVisit(bad), null, String(bad));
+});
+
+test('recent activity: entries past the last visit are new', () => {
+  const recent = [{ seq: 15 }, { seq: 14 }, { seq: 12 }, { seq: 'x' }, null];
+  assert.deepEqual(recentSince(recent, { seq: 13 }).entries.map(e => [e.seq, e.isNew]), [[15, true], [14, true], [12, false]]);
+  assert.equal(recentSince(recent, { seq: 13 }).newCount, 2);
+  assert.equal(recentSince(recent, null).newCount, 0, 'first visit marks nothing');
+  assert.equal(recentSince(undefined, { seq: 1 }).entries.length, 0);
+  assert.equal(latestSeq({ built_at_seq: 20, recent }), 20);
+  assert.equal(latestSeq({ recent: [] }), null);
+  assert.equal(eventLabel('review.requested'), 'Review requested');
+  assert.equal(eventLabel(undefined), 'Event');
+});
+
+test('demo: recent activity has three entries past the demo visit', async () => {
+  const { index } = await loadSnapshot(demoSource({ fetch: diskFetch }));
+  assert.equal(recentSince(index.recent, { seq: 12 }).newCount, 3);
+  assert.equal(index.members.length, 4);
 });

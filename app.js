@@ -1,7 +1,8 @@
 import { allRecords, CONSOLE_DATA_VERSION, githubSource, linksOf, localSource, startLive } from './data.js';
 import {
-  defaults, draftLabel, facets, filterOptions, filterRecords, overlappingDrafts,
-  pageSize, queueAge, recordKey, recordUrl, repoParts, safeGitHubUrl, scopeRecords, stages,
+  defaults, draftLabel, eventLabel, facets, filterOptions, filterRecords, latestSeq, overlappingDrafts,
+  pageSize, parseVisit, queueAge, recentSince, recordKey, recordUrl, repoParts, safeGitHubUrl, scopeRecords, stages,
+  visitKey, visitPrefix,
 } from './logic.js';
 import { demoSource } from './demo.js';
 
@@ -14,6 +15,11 @@ let stop = null;
 let generation = 0;
 let state = { ...defaults };
 let selected = null;
+// The reader's previous visit to this workspace, read once per connection: entries past it are marked new.
+let lastVisit = null;
+let showAllActivity = false;
+const demoLastVisit = { seq: 12, at: null };
+const activityShown = 8;
 
 function el(tag, className = '', text) {
   const node = document.createElement(tag);
@@ -59,11 +65,15 @@ function resetWorkspace() {
   $('connected').hidden = true;
   $('search-box').hidden = true;
   $('site-title').replaceChildren(el('span', '', 'Workspace '), el('em', '', 'console'));
-  for (const id of ['progress', 'volume-nav', 'queue', 'integrity', 'source-info', 'records', 'detail', 'active-filters']) {
+  lastVisit = null;
+  showAllActivity = false;
+  for (const id of ['progress', 'volume-nav', 'queue', 'members', 'activity', 'integrity', 'source-info', 'records', 'detail', 'active-filters']) {
     $(id).replaceChildren();
   }
   for (const name of Object.keys(facets)) $(name).replaceChildren();
   $('workspace-time').textContent = '';
+  $('activity-summary').textContent = '';
+  $('activity-more').hidden = true;
   $('catalog-scope').textContent = '';
   $('results-count').textContent = '';
   $('sort').value = defaults.sort;
@@ -91,6 +101,7 @@ function connect(nextSource) {
   const current = ++generation;
   source = nextSource;
   resetWorkspace();
+  lastVisit = source.mode === 'demo' ? demoLastVisit : readVisit();
   $('connect').hidden = true;
   $('retry').hidden = true;
   notice('notice', '');
@@ -144,6 +155,113 @@ function disconnect() {
   $('token').value = '';
   $('connect').hidden = false;
   setConnection('Disconnected');
+}
+
+const visitsOffKey = 'cairnhold.console.visitsOff';
+
+function visitsOff() {
+  try {
+    return localStorage.getItem(visitsOffKey) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function readVisit() {
+  if (visitsOff()) return null;
+  const key = visitKey(source);
+  try {
+    return key ? parseVisit(localStorage.getItem(key)) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeVisit(seq) {
+  const key = visitKey(source);
+  if (!key || seq == null || visitsOff()) return;
+  try {
+    localStorage.setItem(key, JSON.stringify({ seq, at: new Date().toISOString() }));
+  } catch {
+    // Without storage the page still works; it just cannot remember the visit.
+  }
+}
+
+// Turns visit marks off: deletes every stored visit and stops storing them until turned back on.
+function toggleVisits() {
+  try {
+    if (visitsOff()) {
+      localStorage.removeItem(visitsOffKey);
+      if (snapshot?.index) writeVisit(latestSeq(snapshot.index));
+    } else {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith(visitPrefix)) localStorage.removeItem(key);
+      }
+      localStorage.setItem(visitsOffKey, '1');
+    }
+  } catch {
+    // No storage: nothing was stored either.
+  }
+  lastVisit = null;
+  if (snapshot?.index) renderActivity();
+}
+
+function when(iso) {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function renderActivity() {
+  const { index } = snapshot;
+  const { entries, newCount } = recentSince(index.recent, lastVisit);
+  const list = $('activity');
+  list.replaceChildren();
+  const demo = source.mode === 'demo';
+  $('mark-seen').hidden = !newCount;
+  const off = !demo && visitsOff();
+  $('forget-visits').hidden = demo;
+  $('forget-visits').textContent = off ? 'Remember my visits' : 'Forget my visits';
+  let summary;
+  if (!entries.length) summary = 'No log entries yet.';
+  else if (off) summary = 'Visit marks are off in this browser, so nothing is marked new.';
+  else if (!lastVisit) summary = 'First visit to this workspace from this browser. Changes from now on will be marked new next time.';
+  else {
+    const since = demo ? 'in the sample since the last visit' : `since your last visit${lastVisit.at ? ` (${when(lastVisit.at)})` : ''}`;
+    summary = newCount ? `${newCount} new ${newCount === 1 ? 'entry' : 'entries'} ${since}.` : `Nothing new ${since}.`;
+  }
+  $('activity-summary').textContent = summary;
+  const shown = showAllActivity ? entries : entries.slice(0, Math.max(activityShown, newCount));
+  for (const entry of shown) {
+    const row = el('li', entry.isNew ? 'is-new' : '');
+    row.append(el('span', 'activity-when', when(entry.received_time)));
+    const what = el('span', 'activity-what');
+    if (entry.isNew) what.append(el('span', 'new-badge', 'New'));
+    what.append(entry.url ? link(entry.url, entry.title || eventLabel(entry.type)) : el('span', '', entry.title || eventLabel(entry.type)));
+    what.append(el('span', 'activity-meta', [eventLabel(entry.type), entry.author, `log #${entry.seq}`].filter(Boolean).join(' · ')));
+    row.append(what);
+    list.append(row);
+  }
+  list.hidden = !entries.length;
+  $('activity-more').hidden = entries.length <= shown.length && !showAllActivity;
+  $('activity-more').textContent = showAllActivity ? 'Show fewer' : `Show all ${entries.length} recent entries`;
+}
+
+function renderMembers() {
+  const members = Array.isArray(snapshot.index.members) ? snapshot.index.members : [];
+  $('members').replaceChildren();
+  if (!members.length) {
+    $('members').append(el('p', '', 'No members listed.'));
+    return;
+  }
+  const list = el('ul', 'queue-list member-list');
+  for (const member of members) {
+    const row = el('li', '', member.id ?? member.github ?? 'member');
+    const details = [member.type, member.tier, member.github && `@${member.github}`].filter(Boolean).join(' · ');
+    if (details) row.append(el('small', '', details));
+    if (Array.isArray(member.scopes) && member.scopes.length) row.append(el('small', '', `Scopes: ${member.scopes.join(', ')}`));
+    list.append(row);
+  }
+  $('members').append(list);
 }
 
 function showFooter() {
@@ -539,9 +657,13 @@ function render() {
   if (state.group && !snapshot.progress.some(group => group.id === state.group)) state.group = '';
   renderVolumeNavigation();
   renderProgress();
+  renderActivity();
   renderQueue();
+  renderMembers();
   renderIntegrity();
   renderCatalog();
+  // Remember how far this reader has seen. The marks on screen keep using the visit read at connect.
+  if (source.mode !== 'demo') writeVisit(latestSeq(index));
 }
 
 $('connect-button').addEventListener('click', submitConnection);
@@ -558,6 +680,19 @@ $('disconnect').addEventListener('click', () => {
   else location.reload();
 });
 $('retry').addEventListener('click', () => source && connect(source));
+$('mark-seen').addEventListener('click', () => {
+  const seq = latestSeq(snapshot?.index);
+  if (seq == null) return;
+  lastVisit = { seq, at: new Date().toISOString() };
+  if (source.mode !== 'demo') writeVisit(seq);
+  renderActivity();
+  $('activity-heading').focus();
+});
+$('forget-visits').addEventListener('click', toggleVisits);
+$('activity-more').addEventListener('click', () => {
+  showAllActivity = !showAllActivity;
+  renderActivity();
+});
 $('view-tabs').addEventListener('click', event => {
   const view = event.target.closest('button')?.dataset.view;
   if (view) applyState({ view, collection: '', status: '', category: '', date: '' });

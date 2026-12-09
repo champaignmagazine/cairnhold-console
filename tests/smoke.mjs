@@ -10,8 +10,11 @@ const server = spawn('python3', ['tools/serve.py', '--port', String(PORT)], { st
 let failures = 0;
 const check = (ok, what) => { console.log(`${ok ? '  ok  ' : '  FAIL'}  ${what}`); if (!ok) failures++; };
 
-const INDEX = JSON.stringify({ schema: 1, view: 'index', built_at_seq: 1, as_of: '2026-12-01T00:00:00Z', commit: 'c0',
-  workspace: 'mock', collections: [], records: [], links: [], recent: [], progress: [] });
+const recent = [3, 2, 1].map(seq => ({ seq, received_time: `2026-12-0${seq}T12:00:00Z`, type: 'review.requested',
+  author: 'member', title: `Mock entry ${seq}`, url: `https://github.com/o/r/pull/${seq}` }));
+const INDEX = JSON.stringify({ schema: 1, view: 'index', built_at_seq: 3, as_of: '2026-12-03T12:00:00Z', commit: 'c0',
+  workspace: 'mock', collections: [], records: [], links: [], recent, progress: [] });
+const visitKey = 'cairnhold.console.lastVisit.github:o/r';
 const cors = extra => ({ 'access-control-allow-origin': '*', 'content-type': 'application/json',
   'access-control-expose-headers': 'X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, Retry-After', ...extra });
 
@@ -34,6 +37,12 @@ try {
     check(body.includes('1 of 3 chapters approved'), 'volume progress from demo data');
     check(body.includes('Draft · PR #8 · not approved'), 'draft marked not approved');
     check(body.includes('2 drafts'), 'catalog counts 2 drafts');
+    check(body.includes('3 new entries in the sample since the last visit'), 'recent activity marks entries past the last visit');
+    check(await page.locator('#activity .new-badge').count() === 3, 'three "New" badges');
+    check(body.includes('demo-atlas'), 'members listed');
+    await page.click('#mark-seen');
+    check(/Nothing new/.test(await page.textContent('#activity-summary')), 'mark all as seen clears the marks');
+    check(await page.evaluate(() => Object.keys(localStorage).length === 0), 'demo stores nothing in the browser');
     check(outside.length === 0, `no request outside the site (${outside.length})`);
     check(errors.length === 0, `no script errors ${errors.join(' ; ')}`);
     const scroll = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
@@ -53,21 +62,40 @@ try {
     check(await gh.isHidden('#connect'), 'connect form stays hidden on a rate limit');
     await gh.close();
 
-    // 3. GitHub mode, normal answers: status shows the last successful refresh.
-    const ok = await browser.newPage({ viewport });
-    await ok.route('https://api.github.com/**', route => {
+    // 3. GitHub mode, normal answers: status shows the last successful refresh, and visits are remembered.
+    const context = await browser.newContext({ viewport });
+    await context.route('https://api.github.com/**', route => {
       const u = new URL(route.request().url());
       const body = u.pathname.endsWith('/commits/main') ? 'abc1234' : u.pathname.endsWith('/pulls') ? '[]'
         : u.pathname.endsWith('views/index.json') ? INDEX : '{}';
       return route.fulfill({ status: 200, body, headers: cors({ 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '4999' }) });
     });
-    await ok.goto(`${BASE}/?repo=o/r`);
-    await ok.fill('#token', 'test-token');
-    await ok.click('#connect-button');
-    await ok.waitForTimeout(1200);
+    const open = async () => {
+      const tab = await context.newPage();
+      await tab.goto(`${BASE}/?repo=o/r`);
+      await tab.fill('#token', 'test-token');
+      await tab.click('#connect-button');
+      await tab.waitForSelector('#connected:not([hidden])');
+      return tab;
+    };
+    const ok = await open();
     check(/last successful refresh/.test(await ok.textContent('#connection-status')), 'last successful refresh shown');
     check(/requests left this hour: 4999/.test(await ok.textContent('#version-info')), 'footer shows requests left');
+    check(/First visit/.test(await ok.textContent('#activity-summary')), 'first visit: nothing marked new');
+    const stored = await ok.evaluate(key => localStorage.getItem(key), visitKey);
+    check(JSON.parse(stored ?? '{}').seq === 3 && !/test-token|Mock entry/.test(stored), `visit stores only position and time: ${stored}`);
+    await ok.evaluate(key => localStorage.setItem(key, JSON.stringify({ seq: 1, at: '2026-12-01T13:00:00Z' })), visitKey);
     await ok.close();
+    const again = await open();
+    check(/^2 new entries since your last visit/.test(await again.textContent('#activity-summary')), 'second visit marks 2 new');
+    await again.click('#forget-visits');
+    const left = await again.evaluate(() => Object.entries(localStorage));
+    check(left.length === 1 && left[0][0] === 'cairnhold.console.visitsOff', `forget removes visits and turns marks off: ${JSON.stringify(left)}`);
+    await again.close();
+    const off = await open();
+    check(/Visit marks are off/.test(await off.textContent('#activity-summary')), 'marks stay off on the next visit');
+    await off.close();
+    await context.close();
   }
   await browser.close();
 } finally {

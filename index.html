@@ -61,6 +61,18 @@
         </div>
         <div id="progress" class="progress-grid"></div>
       </section>
+      <section class="activity-section" aria-labelledby="activity-heading">
+        <div class="catalog-heading">
+          <div><p class="eyebrow">What changed</p><h2 id="activity-heading" tabindex="-1">Recent activity</h2></div>
+          <div class="activity-actions">
+            <button id="mark-seen" type="button" class="control" hidden>Mark all as seen</button>
+            <button id="forget-visits" type="button" class="control" hidden>Forget my visits</button>
+          </div>
+        </div>
+        <p id="activity-summary" class="activity-summary" aria-live="polite"></p>
+        <ol id="activity" class="activity-list"></ol>
+        <button id="activity-more" type="button" class="browse-button" hidden></button>
+      </section>
       <div class="workspace">
         <aside class="volumes" aria-labelledby="volume-heading">
           <div class="rail-heading"><h2 id="volume-heading">Volumes</h2></div>
@@ -68,6 +80,10 @@
           <details class="rail-section" open>
             <summary>Approval queue</summary>
             <div id="queue"></div>
+          </details>
+          <details class="rail-section">
+            <summary>Members</summary>
+            <div id="members"></div>
           </details>
           <details class="rail-section">
             <summary>Workspace integrity</summary>
