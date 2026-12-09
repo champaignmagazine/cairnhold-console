@@ -62,10 +62,15 @@ A record that comes from an open pull request, rather than from the approved `ma
 
 Where a workspace defines colours for its category labels, each label shows its colour and always its code in text too, so colour is never the only signal.
 
+### Light and dark
+
+The page follows your device's light or dark setting. The **Theme** button at the top switches between *system*, *dark* and *light*, and the page remembers your choice. Both themes keep text contrast at WCAG AA or better, and stages, statuses and labels are always written out, so no meaning depends on colour.
+
 ## 4. Privacy
 
 - The page stores no workspace data. It holds what it reads in memory only, for as long as the tab is open.
-- To mark what is new since your last visit, the page keeps in your browser's local storage, for each workspace you open, only how far into the log you had seen and when (for example `{"seq": 816, "at": "2026-12-09T01:00:00Z"}`), under a key naming the repository. No token, titles or other content. It stays until you press **Forget my visits** or clear the site's data. The demo stores nothing.
+- To mark what is new since your last visit, the page keeps in your browser's local storage, for each workspace you open, only how far into the log you had seen and when (for example `{"seq": 816, "at": "2026-12-09T01:00:00Z"}`), under a key naming the repository. No token, titles or other content. It stays until you press **Forget my visits** or clear the site's data. The demo stores no visits.
+- If you pick a theme with the **Theme** button, the page stores the word `light` or `dark`. Going back to *system* deletes it.
 - The token is kept in the tab's session storage and sent only to `https://api.github.com`. The page's Content Security Policy blocks connections to any other site.
 - The page uses no analytics, cookies, fonts or scripts from other sites.
 - A shareable link holds the repository name, your view (volume, tab, search text, filters, sort, page) and a record's collection and ID, after a `#`. It never holds the token. Browsers never send the part after `#` to the host, and the page sends no referrer, so GitHub Pages does not see it. Anyone you send the link to can read what it holds, including the search text and record ID, so don't search for something you wouldn't put in a message.

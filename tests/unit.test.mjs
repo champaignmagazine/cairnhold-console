@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { allRecords, loadSnapshot, startLive } from '../data.js';
 import { demoSource } from '../demo.js';
 import {
-  draftLabel, eventLabel, plural, filterRecords, defaults, latestSeq, parseVisit, queueAge, recentSince, recordUrl, repoParts,
+  draftLabel, eventLabel, nextTheme, plural, filterRecords, defaults, latestSeq, parseVisit, queueAge, recentSince, recordUrl, repoParts,
   safeGitHubUrl, scopeRecords, visitKey, findByRef, linkFromState, recordRef, stateFromLink,
 } from '../logic.js';
 
@@ -140,4 +140,36 @@ test('shareable links: a record reference finds only the matching main record or
   assert.equal(findByRef(records, { ...recordRef(draft), pr: 9999 }), null);
   assert.equal(findByRef(records, { collection: '', id: 'NOPE', pr: null }), null);
   assert.equal(recordRef({}), null);
+});
+
+test('theme button cycles system, dark, light', () => {
+  assert.equal(nextTheme(''), 'dark');
+  assert.equal(nextTheme('dark'), 'light');
+  assert.equal(nextTheme('light'), '');
+  assert.equal(nextTheme('neon'), 'dark');
+});
+
+test('text colours keep WCAG AA contrast (4.5:1) in both themes', async () => {
+  const css = await readFile(new URL('style.css', root), 'utf8');
+  const block = selector => {
+    const start = css.indexOf(selector);
+    return Object.fromEntries([...css.slice(start, css.indexOf('}', start)).matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/gi)].map(m => [m[1], m[2]]));
+  };
+  const light = block(':root {');
+  const dark = { ...light, ...block(':root[data-theme="dark"] {') };
+  const lum = hex => {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const pairs = [['ink', 'paper'], ['ink', 'panel'], ['muted', 'paper'], ['muted', 'panel'], ['green', 'panel'], ['rust', 'paper'],
+    ['draft-ink', 'draft-bg'], ['ok-ink', 'ok-bg'], ['bad-ink', 'bad-bg'], ['status-ink', 'tint'], ['ink', 'notice-bg'], ['ink', 'field']];
+  for (const [name, theme] of [['light', light], ['dark', dark]]) {
+    for (const [fg, bg] of pairs) {
+      assert.ok(theme[fg] && theme[bg], `${name}: --${fg} and --${bg} defined`);
+      const r = ratio(theme[fg], theme[bg]);
+      assert.ok(r >= 4.5, `${name}: --${fg} on --${bg} is ${r.toFixed(2)}:1`);
+    }
+  }
 });
