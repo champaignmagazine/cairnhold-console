@@ -1,0 +1,23 @@
+# Cloudflare Worker settings for the Cairnhold Console sign-in relay. See README.md in this folder.
+# Copy this folder, fill in the two [vars] below, then run: npx wrangler deploy
+name = "cairnhold-signin-relay"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+# Client ID of your read-only GitHub App (starts with "Iv"). Public, not a secret. Comma-separate several.
+CLIENT_IDS = "REPLACE_WITH_CLIENT_ID"
+# Origin of the console page that may use this relay, no path. Comma-separate several.
+ALLOW_ORIGINS = "https://REPLACE.github.io"
+# Requests per minute per address (optional).
+PER_MINUTE = "30"
+
+# Optional, a shared rate limit across all Worker instances (Workers rate limiting binding).
+# Without it the relay counts per instance, which is weaker but needs nothing set up.
+# [[ratelimits]]
+# name = "RATE_LIMITER"
+# namespace_id = "1001"
+#   [ratelimits.simple]
+#   limit = 30
+#   period = 60
