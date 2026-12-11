@@ -6,7 +6,7 @@ How it works, briefly. The reader chooses **Sign in with GitHub** and the page s
 
 The page cannot talk to `github.com/login/...` directly, because GitHub doesn't allow browser pages to call those addresses. So a tiny **relay** on your own host passes two kinds of request through: "give me a code" and "give me a token". It needs no secret and stores nothing. You can run the included one (`tools/signin_relay.py`, Python standard library only) or write your own to the same contract ([design/sign-in.md](design/sign-in.md#6-relay-contract-for-anyone-writing-their-own)).
 
-The GitHub Pages copy of the console (`champaignmagazine.github.io/cairnhold-console`) **cannot** offer sign-in, because GitHub Pages serves files only and can't run the relay. Use it with a pasted token, or run your own copy as described below.
+GitHub Pages serves files only and can't run the relay itself. A copy on GitHub Pages (such as `champaignmagazine.github.io/cairnhold-console`) can offer sign-in with the relay running elsewhere, for example as a free Cloudflare Worker (option C below). Until that is set up, it works with a pasted token.
 
 ## Who does what
 
@@ -15,7 +15,7 @@ The GitHub Pages copy of the console (`champaignmagazine.github.io/cairnhold-con
 | 1. Register the read-only GitHub App | An **organization owner** of the organization that owns the workspace (or someone they made an *App Manager* for all apps) | 5 minutes |
 | 2. Install the app on the workspace repository | An **organization owner** (members can only request it) | 2 minutes |
 | 3. Give the app's Client ID to whoever runs the console | Organization owner | 1 minute |
-| 4. Turn sign-in on where the console runs | Whoever runs the console: a laptop (A) or a server (B) | 2 to 15 minutes |
+| 4. Turn sign-in on where the console runs | Whoever runs the console: a laptop (A), a server (B), or a static host with a Cloudflare Worker (C) | 2 to 15 minutes |
 | 5. Test, including with an outside collaborator | The maintainer, with one member account and one outside-collaborator account | 15 minutes |
 
 Optional: after step 1 the owner can make the maintainer an **App manager** of this one app, so the maintainer can change its settings later without the owner. App managers can change settings but cannot install or uninstall the app (step 2 always needs an owner).
@@ -116,6 +116,10 @@ Keeping the relay on the **same site** means the page's Content Security Policy 
 Rate limit: the relay accepts 30 requests a minute from each address (`--per-minute` changes it). Behind a proxy all readers may share one address; raise it for a large team.
 
 **Your own relay instead.** Anything that answers `POST /signin/code` and `POST /signin/token` by passing the form fields to GitHub and returning GitHub's JSON reply works: a serverless function, a reverse-proxy rule, an API gateway. Follow the contract in [design/sign-in.md](design/sign-in.md#6-relay-contract-for-anyone-writing-their-own): forward only your client ID and the listed fields, check the `Origin`, add no secret, store and log nothing sensitive.
+
+### C. On GitHub Pages or another static host, with a Cloudflare Worker relay
+
+Static hosts can't run Python, so the relay runs as a Cloudflare Worker on the free plan, on its own address. [deploy/cloudflare-worker/README.md](../deploy/cloudflare-worker/README.md) has the steps. In short: set the client ID and the console's origin in `wrangler.toml`, run `npx wrangler deploy`, then add the Worker's address to `connect-src` in `index.html` and put a `signin.json` with `"relay": "https://<worker address>/signin"` next to `index.html`. The Worker is the same contract as `tools/signin_relay.py` and is tested against it.
 
 ## 5. Test it
 

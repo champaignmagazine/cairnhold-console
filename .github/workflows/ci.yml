@@ -16,10 +16,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Unit tests (logic, demo data, refresh recovery, sign-in client)
+      - name: Unit tests (logic, demo data, refresh recovery, sign-in client, Worker relay)
         run: node --test tests/*.test.mjs
       - name: Syntax of every script
-        run: for f in *.js tools/*.mjs; do node --check "$f"; done && python3 -m py_compile tools/serve.py tools/signin_relay.py
+        run: for f in *.js tools/*.mjs deploy/cloudflare-worker/*.mjs; do node --check "$f"; done && python3 -m py_compile tools/serve.py tools/signin_relay.py
       - name: Sign-in relay tests (Python standard library)
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
 
